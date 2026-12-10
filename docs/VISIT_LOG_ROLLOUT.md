@@ -1,0 +1,21 @@
+# Visit Log rollout (2026-12-10)
+
+## What changed
+- Pipeline workspace has Pipeline / Visit Log tabs and Log Visit; a Pipeline detail links directly to its visit history and prefills a new visit.
+- Visit records are independent, append-only activities; even Not Interested does not create a commercial Pipeline or affect Net RC, existing SLA, or month-end snapshots.
+- Visit_Log schema: Visit_Logs in the existing B2B_GEO_Pipeline_DB; no historic data is migrated. Created-by and created-at are server supplied. AE logs own activity; SM can log for an authorized regional AE; nationwide Management/Admin can log for an active AE; Demo As is read-only. Existing Pipeline links must match owner, region, customer, and access scope.
+- Interested visits can open Create Pipeline with prefilled customer, AE, region and product. New Pipeline creation uses its existing idempotent transaction with client_request_id VISIT-<visit_id>. The relationship is derived from that immutable request ID; pre-existing Pipeline links use opportunity_id in Visit_Logs. There is no second write that can silently fail after conversion.
+- Dashboard has a separate Visit Month and region scope. Counts are distinct visit IDs, not unique customers. Conversion counts only visible nondeleted originating Pipelines; existing linked Pipeline visits do not inflate conversion. Won is the current outcome of those originating Pipelines, not calendar-period sales. Follow-up dates reached is not a completed-task tracker.
+- No visit deletion/edit UI yet; a new visit records the next interaction. No invented Stage 0.
+
+## Required operator release order
+1. Back up the restricted Pipeline DB and existing Apps Script source/version. Check the existing deployment's Script Properties and original sheet bindings; never rotate password keys or run setup().
+2. Verify Visit_Logs contains the exact 14 headers in server/visitLog.js and no sample/customer records have been created. The editor-only prepareGeoVisitLogs() is safe to run once after replacing source; if the tab already exists it only validates headers. It refuses an unexpected DB workbook title or incompatible schema.
+3. Obtain the **Build Copy-Paste Code.gs** artifact from this pull request's successful Actions run. Download b2b-geo-pipeline-codegs; use Code.gs or Copy-Codegs.html. Alternatively check out the verified branch/merge SHA locally, run npm ci, npm run gas:build, then node scripts/gas-singlefile.mjs.
+4. Update the existing Apps Script project with the full generated Code.gs (not just Main.js; do not leave duplicate copies of its bundled functions in other .gs files). Preserve Script Properties, existing manifest/scopes, deployment ID and /exec URL. Save source; run prepareGeoVisitLogs from the editor. It should return ok:true.
+5. Deploy > Manage deployments > edit the existing web app > New version > Deploy. Do not create a different project or use a new URL unnecessarily. GET /exec health should return release geo-visit-log-20261210-v1. Signed session/me should advertise visit_log_v1. This is an optional capability: old backend must not block existing Pipeline startup.
+6. Test on an authorized UAT account: AE own visit, Not Interested with reason, link existing Pipeline, Interested + create with required commercial fields, retry without duplicate, SM regional access and AE scope denial, Demo As write rejection, Dashboard reconciliation and unchanged Pipeline totals. Use a controlled test customer only with permission; don't insert fake live sales data.
+7. After successful backend verification publish the matching frontend: Cloudflare Pages existing project (main/verified merge SHA, preserve VITE_GEO_API_URL) > deployment/retry if auto-deploy did not run. If also using GitHub Pages, run its controlled deployment workflow and confirm backend_verified only after actual UAT verification. Sign out/in to refresh capability. Check on the real URL.
+8. If something fails, rollback the frontend and Apps Script deployment to the prior verified versions; leave the additive Visit_Logs sheet intact. Investigate execution log by error ID. Do not delete Visit_Logs or touch the Pipeline table.
+
+No operator should claim production is deployed based solely on a merged GitHub commit.

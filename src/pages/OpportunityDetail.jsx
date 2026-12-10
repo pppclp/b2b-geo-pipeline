@@ -113,7 +113,9 @@ export default function OpportunityDetail() {
           <p className="mt-1.5 text-sm text-muted-foreground">{region?.name || "Not assigned"} · AE: {owner?.name || "Not assigned"}</p>
           <p className="mt-1 text-sm text-muted-foreground">{category?.name || "—"}{op.product_details ? ` · ${op.product_details}` : ""}</p>
         </div>
-        {(canEdit || canChangeArchiveState || canSoftDelete) && <div className="flex flex-wrap items-center gap-2">
+        {<div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={()=>navigate("/pipeline?tab=visits&opportunity="+encodeURIComponent(op.id))}>Visit History</Button>
+          {!profile?.isDemo && (profile?.app_role!=="ae"||op.owner_id===profile?.id) && <Button size="sm" variant="outline" onClick={()=>navigate("/pipeline?tab=visits&new=1&opportunity="+encodeURIComponent(op.id))}>+ Log Visit</Button>}
           {(canEdit || canSoftDelete) && <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}><Pencil className="mr-1.5 h-4 w-4" />{canEdit ? "แก้ไข" : "จัดการ Pipeline"}</Button>}
           {canEdit && canReassignOwner && <Button size="sm" variant="outline" onClick={() => setAction({ type: "reassign" })}><Users className="mr-1.5 h-4 w-4" />Reassign</Button>}
           {canEdit && <PipelineCloseActions op={op} compact />}
