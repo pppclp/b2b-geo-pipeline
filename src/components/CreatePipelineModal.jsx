@@ -46,7 +46,7 @@ function Field({ label, required, error, children, className = "" }) {
   );
 }
 
-export default function CreatePipelineModal({ open, onClose, onSaved }) {
+export default function CreatePipelineModal({ open, onClose, onSaved, initialVisit }) {
   const { master, activeStages, profile, createOpportunity, salesChannelOptions, ccpCheckOptions } = useData();
   const [form, setForm] = useState(EMPTY);
   const [expanded, setExpanded] = useState(false);
@@ -57,14 +57,14 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
 
   useEffect(() => {
     if (open) {
-      setClientRequestId(crypto.randomUUID());
-      setForm({ ...EMPTY, owner_id: profile?.app_role === "ae" ? profile.id : "" });
+      setClientRequestId(initialVisit ? "VISIT-" + initialVisit.visit_id : crypto.randomUUID());
+      setForm({ ...EMPTY, owner_id: profile?.app_role === "ae" ? profile.id : "", ...(initialVisit ? {customer_name:initialVisit.customer_name,business_id:initialVisit.business_id || "",product_category_id:initialVisit.product_category_id || "",region_id:initialVisit.region_id,owner_id:initialVisit.owner_user_id} : {}) });
       setSubmitted(false);
       setExpanded(false);
       setSaving(false);
       setSaveError("");
     }
-  }, [open, profile?.id, profile?.app_role]);
+  }, [open, profile?.id, profile?.app_role, initialVisit]);
 
   const set = (key, value) => {
     setForm((current) => {
@@ -179,8 +179,8 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
         ccp_check_result: smCanReview ? form.ccp_check_result : "",
       };
       if (!payload.stage_id) throw new Error("No active Stage is configured");
-      await createOpportunity(payload);
-      onSaved?.();
+      const saved = await createOpportunity(payload);
+      onSaved?.(saved);
       onClose();
     } catch (error) {
       setSaveError(actionableErrorMessage(error));
