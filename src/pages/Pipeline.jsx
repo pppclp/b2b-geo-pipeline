@@ -19,6 +19,7 @@ import { matchesPipelineFilters, quickViewCounts, activePipelineView, switchPipe
 import { sortPipelineRows, currentHandlerSummary, summarizeFilteredPipelines, regionDisplayContext } from "@/lib/pipelineListPresentation";
 import OpportunityForm from "@/components/OpportunityForm";
 import PipelineQuickView from "@/components/PipelineQuickView";
+import VisitWorkspace from "@/components/VisitWorkspace";
 import { PIPELINE_STATUS_TABS, pipelineStatusCounts, nextPipelineStatusFilters, pipelineStageDisplay } from "@/lib/pipelineStatusTabs";
 import { requiresStageReview } from "@/lib/pipelineReviewQueue";
 import { WORK_VIEW_SUBTITLES, selectedCloseMonthSubtitle } from "@/lib/uiCopy";
@@ -240,6 +241,13 @@ export default function Pipeline() {
   );
 
 
+  if (params.get("tab") === "visits") return (
+    <div className="geo-page pipeline-typography space-y-4">
+      <PageHeader title="Pipeline" description="Customer Visit Log" />
+      <div className="flex gap-2 border-b pb-2" aria-label="Pipeline workspace"><Button variant="ghost" onClick={()=>setParams({})}>Pipeline</Button><Button variant="secondary" aria-current="page">Visit Log</Button></div>
+      <VisitWorkspace startNew={params.get("new")==="1"} />
+    </div>
+  );
   return (
     <div className="geo-page pipeline-typography">
       <PageHeader
@@ -264,6 +272,7 @@ export default function Pipeline() {
         }
       />
 
+      <div className="mb-4 flex flex-wrap gap-2 border-b pb-2" aria-label="Pipeline workspace"><Button variant="secondary" aria-current="page">Pipeline</Button><Button variant="ghost" onClick={()=>setParams({tab:"visits"})}>Visit Log</Button>{!profile?.isDemo&&<Button variant="outline" onClick={()=>setParams({tab:"visits",new:"1"})}>+ Log Visit</Button>}</div>
       {exportError && <p role="alert" className="text-sm text-red-600 mb-3">{exportError}</p>}
       {!loading && !error && scopedOpportunities.length === 0 && (
         <p role="status" className="text-sm text-muted-foreground mb-3">
