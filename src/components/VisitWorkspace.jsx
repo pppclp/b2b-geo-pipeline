@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useData } from "@/lib/dataContext";
 import { useAuth } from "@/lib/AuthContext";
 import { db } from "@/api/client";
@@ -33,13 +33,13 @@ function useVisits(month,region,revision=0){
   return {enabled,...(state.key===key?state:{items:[],loading:true,error:""})};
 }
 function Field({label,children}){return <label className="block space-y-1"><span className="text-xs font-medium">{label}</span>{children}</label>;}
-function VisitForm({open,onClose,onSaved}){
-  const {profile,master,scopedOpportunities,maps}=useData();
+function VisitForm({open,onClose,onSaved,initialPipeline}){
+  const {profile,master,scopedOpportunities}=useData();
   const regions=selectAuthorizedRegions(master?.Region||[],profile);
   const [form,setForm]=useState({});
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  useEffect(()=>{if(open){setForm({visit_id:"VST-"+crypto.randomUUID(),visit_date:today(),customer_name:"",business_id:"",product_category_id:"",owner_user_id:profile?.app_role==="ae"?profile.id:"",region_id:regions.length===1?regions[0].id:"",result:"",reason:"",follow_up_date:"",note:"",opportunity_id:""});setError("");}},[open,profile?.id]);
+  useEffect(()=>{if(open){setForm({visit_id:"VST-"+crypto.randomUUID(),visit_date:today(),customer_name:"",business_id:"",product_category_id:"",owner_user_id:profile?.app_role==="ae"?profile.id:"",region_id:regions.length===1?regions[0].id:"",result:"",reason:"",follow_up_date:"",note:"",opportunity_id:"",...(initialPipeline?{customer_name:initialPipeline.customer_name,owner_user_id:initialPipeline.owner_id,region_id:initialPipeline.region_id,opportunity_id:initialPipeline.id,business_id:/^\d+$/.test(String(initialPipeline.business_id||""))?String(initialPipeline.business_id):"",product_category_id:(master?.ProductCategory||[]).some(c=>c.id===initialPipeline.product_category_id&&c.active!==false)?initialPipeline.product_category_id:""}:{})});setError("");}},[open,profile?.id,initialPipeline?.id]);
   const set=(k,v)=>setForm(f=>({...f,[k]:v}));
   const owners=(master?.TeamMember||[]).filter(m=>m.active!==false&&m.app_role==="ae"&&(m.region_ids||[]).includes(form.region_id));
   const categories=(master?.ProductCategory||[]).filter(c=>c.active!==false);
@@ -70,23 +70,26 @@ function Stats({items}){
   const m=visitMetrics(items);
   return <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[["Total Visits",m.total],["Interested",m.interested],["Not Interested",m.notInterested],["Visit to Pipeline",m.conversion+"%"]].map(([label,value])=><div key={label} className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p></div>)}</div>;
 }
-export default function VisitWorkspace({startNew=false}){
-  const {profile,master,maps}=useData(),navigate=useNavigate();
-  const [month,setMonth]=useState(today().slice(0,7)),[region,setRegion]=useState(""),[filter,setFilter]=useState(""),[search,setSearch]=useState(""),[revision,setRevision]=useState(0),[formOpen,setFormOpen]=useState(startNew),[convert,setConvert]=useState(null);
+export default function VisitWorkspace({startNew=false,linkedPipelineId=""}){
+  const {profile,master,maps,scopedOpportunities}=useData(),navigate=useNavigate();
+  const linkedPipeline=(scopedOpportunities||[]).find(p=>p.id===linkedPipelineId&&!p.deleted_at);
+  const [month,setMonth]=useState(linkedPipelineId?"":today().slice(0,7)),[region,setRegion]=useState(""),[filter,setFilter]=useState(""),[search,setSearch]=useState(""),[revision,setRevision]=useState(0),[formOpen,setFormOpen]=useState(startNew),[convert,setConvert]=useState(null);
   const {enabled,items,loading,error}=useVisits(month,region,revision);
-  const visible=items.filter(v=>(!filter||v.result===filter)&&(!search||v.customer_name.toLowerCase().includes(search.toLowerCase())||String(v.note||"").toLowerCase().includes(search.toLowerCase())));
+  const selectedItems=linkedPipelineId?items.filter(v=>v.opportunity_id===linkedPipelineId):items;
+  const visible=selectedItems.filter(v=>(!filter||v.result===filter)&&(!search||v.customer_name.toLowerCase().includes(search.toLowerCase())||String(v.note||"").toLowerCase().includes(search.toLowerCase())));
   const regions=selectAuthorizedRegions(master?.Region||[],profile);
-  const writable=!profile?.isDemo&&["ae","sm","admin","management"].includes(profile?.app_role);
+  const writable=!profile?.isDemo&&["ae","sm","admin","management"].includes(profile?.app_role)&&(!linkedPipelineId||!!linkedPipeline&& (profile.app_role!=="ae"||linkedPipeline.owner_id===profile.id));
   if(!enabled)return <div className="rounded-xl border p-4 text-sm">Visit Log requires the updated Apps Script backend. Sign in again after deployment.</div>;
   return <section className="space-y-4">
+    {linkedPipelineId&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3"><div><div className="text-xs text-muted-foreground">Pipeline Visit History</div><div className="font-medium">{linkedPipeline?.customer_name||linkedPipelineId}</div></div><Button variant="outline" size="sm" onClick={()=>navigate("/pipeline?tab=visits")}>All Visits</Button></div>}
     <div className="flex flex-wrap items-end gap-3"><Field label="Visit Month"><Input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></Field><Field label="Region"><select className={selectClass} value={region} onChange={e=>setRegion(e.target.value)}><option value="">All Regions</option>{regions.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field><Field label="Result"><select className={selectClass} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All Results</option>{Object.entries(results).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></Field><Input className="w-48" placeholder="Search customer" value={search} onChange={e=>setSearch(e.target.value)}/>{writable&&<Button onClick={()=>setFormOpen(true)}>+ Log Visit</Button>}<Button variant="outline" onClick={()=>setRevision(n=>n+1)}>Refresh</Button></div>
     {loading?<p className="text-sm text-muted-foreground">Loading visits…</p>:error?<p role="alert" className="text-sm text-destructive">{error}</p>:<>
-      <Stats items={items}/><p className="text-xs text-muted-foreground">Counts are visit records in the selected period; conversion counts only new Pipelines created from those visits.</p>
+      <Stats items={selectedItems}/><p className="text-xs text-muted-foreground">Counts are visit records in the selected period; conversion counts only new Pipelines created from those visits.</p>
       <div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full min-w-[900px] text-sm"><thead className="bg-muted/40 text-xs text-muted-foreground"><tr>{["Visit Date","Customer / Product","AE","Region","Result","Follow-up","Pipeline"].map(h=><th className={cell} key={h}>{h}</th>)}</tr></thead><tbody>
       {visible.map(v=><tr key={v.visit_id} className="border-t align-top"><td className={cell}>{v.visit_date}</td><td className={cell}><div className="font-medium">{v.customer_name}</div><div className="text-xs text-muted-foreground">{maps.category?.[v.product_category_id]?.name||""}</div>{v.note&&<div className="max-w-xs whitespace-pre-wrap break-words text-xs text-muted-foreground">{v.note}</div>}</td><td className={cell}>{maps.member?.[v.owner_user_id]?.name||v.owner_user_id}</td><td className={cell}>{maps.region?.[v.region_id]?.name||v.region_id}</td><td className={cell}><span className={v.result==="interested"?"font-medium text-emerald-700":v.result==="follow_up"?"font-medium text-amber-700":""}>{results[v.result]||v.result}</span>{v.reason&&<div className="text-xs text-muted-foreground">{v.reason}</div>}</td><td className={cell}>{v.follow_up_date||"—"}</td><td className={cell}>{v.opportunity_id?<Button variant="link" className="h-auto p-0" onClick={()=>navigate("/opportunity/"+encodeURIComponent(v.opportunity_id))}>{v.opportunity_id}</Button>:v.can_convert&&writable?<Button size="sm" variant="outline" onClick={()=>setConvert(v)}>Create Pipeline</Button>:v.has_pipeline?"Linked / unavailable":"—"}</td></tr>)}
       {!visible.length&&<tr><td colSpan={7} className="p-6 text-center text-muted-foreground">No visits in this view</td></tr>}</tbody></table></div>
     </>}
-    <VisitForm open={formOpen} onClose={()=>setFormOpen(false)} onSaved={v=>{setRevision(n=>n+1);if(v.can_convert)setConvert(v);}}/>
+    <VisitForm open={formOpen&&writable} initialPipeline={linkedPipeline} onClose={()=>setFormOpen(false)} onSaved={v=>{setRevision(n=>n+1);if(v.can_convert)setConvert(v);}}/>
     {convert&&<CreatePipelineModal open={true} initialVisit={convert} onClose={()=>setConvert(null)} onSaved={()=>setRevision(n=>n+1)}/>}
   </section>;
 }
@@ -97,7 +100,7 @@ export function VisitDashboard({region=""}){
   if(!enabled)return null;
   const m=visitMetrics(items),groups=visitByOwner(items);
   return <section className="space-y-3 rounded-xl border bg-card p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Sales Activity & Conversion</h2><p className="text-xs text-muted-foreground">Visit month · separate from Pipeline close month</p></div><div className="flex items-center gap-2"><Input aria-label="Visit month" type="month" className="w-40" value={month} onChange={e=>setMonth(e.target.value)}/><Button variant="outline" size="sm" onClick={()=>navigate("/pipeline?tab=visits")}>Visit Log</Button><Button variant="ghost" size="sm" onClick={()=>setRevision(n=>n+1)}>Refresh</Button></div></div>
-    {loading?<p className="text-sm">Loading visits…</p>:error?<p role="alert" className="text-sm text-destructive">{error}</p>:<><Stats items={items}/><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Interest Rate",m.interestRate+"%"],["New Pipelines",m.converted],["Visit to Won",m.wonRate+"%"],["Follow-ups Due",m.followDue]].map(([k,v])=><div className="rounded-lg bg-muted/40 p-3" key={k}><div className="text-xs text-muted-foreground">{k}</div><div className="text-lg font-semibold">{v}</div></div>)}</div><p className="text-xs text-muted-foreground">Conversion and Won use the originating visit cohort, excluding soft-deleted Pipelines. Follow-ups due count dated visit records, not unique customers.</p>
+    {loading?<p className="text-sm">Loading visits…</p>:error?<p role="alert" className="text-sm text-destructive">{error}</p>:<><Stats items={items}/><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Interest Rate",m.interestRate+"%"],["New Pipelines",m.converted],["Visit to Won",m.wonRate+"%"],["Follow-up Dates Reached",m.followDue]].map(([k,v])=><div className="rounded-lg bg-muted/40 p-3" key={k}><div className="text-xs text-muted-foreground">{k}</div><div className="text-lg font-semibold">{v}</div></div>)}</div><p className="text-xs text-muted-foreground">Conversion and Won use the originating visit cohort, excluding soft-deleted Pipelines. Follow-ups due count dated visit records, not unique customers.</p>
     {profile?.app_role!=="ae"&&<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr>{["AE Owner","Visits","Interested","New Pipeline","Conv."].map(h=><th className={cell} key={h}>{h}</th>)}</tr></thead><tbody>{groups.map(g=><tr key={g.owner} className="border-t"><td className={cell}>{maps.member?.[g.owner]?.name||g.owner}</td><td className={cell}>{g.total}</td><td className={cell}>{g.interested}</td><td className={cell}>{g.converted}</td><td className={cell}>{g.conversion}%</td></tr>)}</tbody></table></div>}</>}
   </section>;
 }
