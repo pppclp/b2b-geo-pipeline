@@ -25,7 +25,7 @@ export function createVisitService({store,rows,findUser,scopeFn,now,HttpError}) 
     const origin=originating(v,ps);
     const linked=v.opportunity_id?ps.find(p=>p.opportunity_id===v.opportunity_id):origin;
     const visible=pipelineVisible(a,linked);
-    return {...v,opportunity_id:visible?linked.opportunity_id:"",converted:!!origin&&!deleted(origin),converted_won:!!origin&&!deleted(origin)&&String(origin.status).toLowerCase()==="won",has_pipeline:!!linked,can_convert:canWrite(a)&&canSee(a,v)&&v.result==="interested"&&!v.opportunity_id&&!origin};
+    return {...v,opportunity_id:visible?linked.opportunity_id:"",converted:!!origin&&!!visible,converted_won:!!origin&&!!visible&&String(origin.status).toLowerCase()==="won",has_pipeline:!!linked,can_convert:canWrite(a)&&canSee(a,v)&&v.result==="interested"&&!v.opportunity_id&&!origin};
   }
   function list(a,query={}) {
     if(!roleOk(a))fail(403,"Visit access denied");
@@ -47,11 +47,11 @@ export function createVisitService({store,rows,findUser,scopeFn,now,HttpError}) 
     if(follow&&(!validDate(follow)||follow<date))fail(400,"Follow-up cannot precede visit");
     const owner=str(input.owner_user_id),region=str(input.region_id);
     const member=findUser(owner);
-    if(!member||member.role!=="ae"||!member.region_ids.includes(region)||!rows("regions").some(r=>r.region_id===region&&/^(yes|true|1)$/i.test(str(r.active))))fail(400,"Select an active AE and authorized Region");
+    if(!member||member.role!=="ae"||!member.region_ids.includes(region)||!rows("regions").some(r=>r.region_id===region&&(!str(r.active)||/^(yes|true|1)$/i.test(str(r.active)))))fail(400,"Select an active AE and authorized Region");
     const v={visit_id:id,visit_date:date,customer_name:text(input.customer_name,200,"Customer name",true),business_id:text(input.business_id,40,"Business ID"),product_category_id:text(input.product_category_id,80,"Product"),owner_user_id:owner,region_id:region,result,reason:text(input.reason,500,"Reason",result==="not_interested"),follow_up_date:follow,note:text(input.note,1000,"Note"),opportunity_id:text(input.opportunity_id,80,"Pipeline ID"),created_by_user_id:a.real.id,created_at:now()};
     if(v.business_id&&!/^\d+$/.test(v.business_id))fail(400,"Business ID must contain digits only");
     if(!canSee(a,v))fail(403,"Visit outside authorized scope");
-    if(v.product_category_id&&!rows("product_categories").some(p=>p.category_id===v.product_category_id&&/^(yes|true|1)$/i.test(str(p.active))))fail(400,"Select an active product");
+    if(v.product_category_id&&!rows("product_categories").some(p=>p.category_id===v.product_category_id&&(!str(p.active)||/^(yes|true|1)$/i.test(str(p.active)))))fail(400,"Select an active product");
     const ps=rows("opportunities");
     if(v.opportunity_id){
       const p=ps.find(p=>p.opportunity_id===v.opportunity_id);
