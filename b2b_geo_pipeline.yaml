@@ -2552,6 +2552,14 @@ access_control:
             delete: []
             import: ["SM", "Admin"]
             export: ["AE", "SM", "Management", "Admin"]
+        Visit_Logs:
+          entity: "visit_logs"
+          primary_key: "visit_id"
+          permissions:
+            read: []
+            create: []
+            update: []
+            delete: []
         Pipeline_Tasks:
           entity: "pipeline_tasks"
           primary_key: "task_instance_id"
