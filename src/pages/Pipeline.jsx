@@ -245,7 +245,7 @@ export default function Pipeline() {
     <div className="geo-page pipeline-typography space-y-4">
       <PageHeader title="Pipeline" description="Customer Visit Log" />
       <div className="flex gap-2 border-b pb-2" aria-label="Pipeline workspace"><Button variant="ghost" onClick={()=>setParams({})}>Pipeline</Button><Button variant="secondary" aria-current="page">Visit Log</Button></div>
-      <VisitWorkspace startNew={params.get("new")==="1"} />
+      <VisitWorkspace key={params.get("opportunity")||"all"} startNew={params.get("new")==="1"} linkedPipelineId={params.get("opportunity")||""} />
     </div>
   );
   return (
