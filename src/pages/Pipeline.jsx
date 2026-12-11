@@ -18,6 +18,7 @@ import {shouldClearOwnerOnRegionChange} from "@/lib/pipelineFilterUi";
 import { matchesPipelineFilters, quickViewCounts, activePipelineView, switchPipelineView } from "@/lib/pipelineListFilters";
 import { sortPipelineRows, currentHandlerSummary, summarizeFilteredPipelines, regionDisplayContext } from "@/lib/pipelineListPresentation";
 import OpportunityForm from "@/components/OpportunityForm";
+import LeadWorkspace,{useLeadEnabled} from "@/components/LeadWorkspace";
 import PipelineQuickView from "@/components/PipelineQuickView";
 import { PIPELINE_STATUS_TABS, pipelineStatusCounts, nextPipelineStatusFilters, pipelineStageDisplay } from "@/lib/pipelineStatusTabs";
 import { requiresStageReview } from "@/lib/pipelineReviewQueue";
@@ -42,6 +43,7 @@ const SORTS = [
 
 export default function Pipeline() {
   const { scopedOpportunities, opportunities, activeStages, maps, master, profile, config, taskEntries, loading, error, refresh } = useData();
+  const leadEnabled=useLeadEnabled();
   const alertCtx = overdueContext(maps, master, config);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -240,6 +242,7 @@ export default function Pipeline() {
   );
 
 
+  if(leadEnabled&&params.get("stage")==="lead")return <div className="geo-page pipeline-typography space-y-4"><PageHeader title="Pipeline" description="Lead · ยังไม่เกิด Sales Opportunity"/><div className="flex gap-2 border-b pb-2" aria-label="Pipeline stage"><Button variant="secondary" aria-current="page">Lead</Button><Button variant="ghost" onClick={()=>setParams({})}>Pipeline</Button></div><LeadWorkspace/></div>;
   return (
     <div className="geo-page pipeline-typography">
       <PageHeader
@@ -264,6 +267,7 @@ export default function Pipeline() {
         }
       />
 
+      {leadEnabled&&<div className="mb-3 flex items-center gap-2 border-b pb-2" aria-label="Pipeline stage"><Button variant="ghost" size="sm" onClick={()=>setParams({stage:"lead"})}>Lead</Button><Button variant="secondary" size="sm" aria-current="page">Pipeline</Button></div>}
       {exportError && <p role="alert" className="text-sm text-red-600 mb-3">{exportError}</p>}
       {!loading && !error && scopedOpportunities.length === 0 && (
         <p role="status" className="text-sm text-muted-foreground mb-3">

@@ -6,6 +6,7 @@
 // store interface:
 //   table(file, sheet) -> { headers: string[], rows: object[] }  (mutable)
 //   touch(file, sheet)  — mark the table as changed so the adapter saves it
+import { createLeadService } from "./leadService.js";
 import { ENTITIES, toUi, toSheet, sheetCol, bool } from "./entities.js";
 import { normalizeSalesChannel } from "../src/lib/salesChannel.js";
 import { createOutputs } from "./outputs.js";
@@ -1472,6 +1473,7 @@ export function createCore({ contract, store, now, uuid }) {
           throw new HttpError(400, "Client request ID is required");
         }
         if (!importMeta && data.client_request_id) {
+          leads.validateConversion(actor,data);
           const requestId = String(data.client_request_id);
           if (!/^[A-Za-z0-9_-]{16,100}$/.test(requestId)) throw new HttpError(400, "Invalid client request ID");
           const previous = tableOf(b).rows.find((r) => r.client_request_id === requestId);
@@ -1988,6 +1990,7 @@ export function createCore({ contract, store, now, uuid }) {
 
   // ---- Router ----
   // req: { method, path: "entities/Opportunity/OPP-1", query: {}, body, userId, demoAs }
+  const leads = createLeadService({store,rows,findUser,scopeFn,now,HttpError,activeSalesChannelOptions});
   function handle(req) {
     const parts = String(req.path || "").split("/").filter(Boolean).map(decodeURIComponent);
     const method = req.method || "GET";
@@ -2047,9 +2050,15 @@ export function createCore({ contract, store, now, uuid }) {
     if (parts[0] === "session" && parts[1] === "me") {
       const r = actor.real;
       return { id: r.id, email: r.email, full_name: r.name, role: r.role,
-        api_contract_version: API_CONTRACT_VERSION, capabilities: [...REQUIRED_CAPABILITIES, UAT_EMAIL_ACTIVATION_CAPABILITY] };
+        api_contract_version: API_CONTRACT_VERSION, capabilities: [...REQUIRED_CAPABILITIES, UAT_EMAIL_ACTIVATION_CAPABILITY, "customer_lead_v1"] };
     }
 
+    if (parts[0] === "leads") {
+      if (method === "GET" && parts.length===1) return leads.list(actor,query);
+      if (method === "POST" && parts.length===1) return leads.create(actor,req.body||{});
+      if (method === "PUT" && parts.length===2) return leads.update(actor,parts[1],req.body||{});
+      throw new HttpError(405,"Unsupported Lead action");
+    }
     if (parts[0] === "config" && parts[1] === "sales-channels" && parts.length === 2) {
       if (method !== "GET") throw new HttpError(405, "Sales Channel Config is read-only");
       need(actor, binding("Opportunity"), "read");

@@ -150,6 +150,11 @@ export const db = {
       }),
   },
   access: () => request("GET", "/access"),
+  leads: {
+    list: (query={})=>request("GET","/leads",{query}),
+    create: (body)=>request("POST","/leads",{body}),
+    update: (id,body)=>request("PUT","/leads/"+encodeURIComponent(id),{body}),
+  },
   activity: {
     list: (filters = {}) => request("GET", "/activity-log", { query: filters }),
   },

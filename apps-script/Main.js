@@ -13,7 +13,7 @@
 // "not executed" and retry.
 // Public non-secret release marker: compare this exact value against the
 // deployed /exec health response before enabling the new frontend.
-var GEO_RELEASE_TAG_ = "geo-regional-snapshot-routing-20261101-rc1";
+var GEO_RELEASE_TAG_ = "geo-customer-lead-20261211-v1";
 function doGet(e) {
   // Never accept serialized API requests over GET: tokens in query strings leak
   // into browser history and intermediaries. The authenticated client uses POST.
@@ -1408,6 +1408,7 @@ SheetStore_.prototype.book_ = function (file) {
 // All configured runtime sheets must exist and retain their identity columns.
  // A missing workbook tab must never look like an empty Pipeline (zero records).
 var GEO_REQUIRED_RUNTIME_HEADERS_ = {
+  Customer_Leads: ["lead_id","customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","owner_user_id","region_id","interest","created_by_user_id","created_at","updated_at"],
   Snapshots: ["snapshot_id","snapshot_period","captured_at","opportunity_id","region_id","status"],
   Pipelines: ["opportunity_id","business_id","customer_name","region_id","owner_user_id","current_handler_user_id","stage_id","status","expected_close_month","updated_at","deleted_at","deleted_by_user_id","delete_reason"],
   Pipeline_Events: ["event_id","opportunity_id","event_type","actor_user_id","event_at"],
@@ -2139,4 +2140,21 @@ function prepareGeoHistoricalImportColumns() {
     if(!result.ok)throw Error("Provenance header verification failed; check the workbook");
     return {ok:true,added:missing,columns:result.columns,pipeline_rows:result.pipeline_rows};
   } finally {lock.releaseLock();}
+}
+
+ // Additive editor-only setup. Existing commercial Pipeline sheets remain untouched.
+function prepareGeoCustomerLeads() {
+  var lock=LockService.getScriptLock();lock.waitLock(30000);
+  try {
+    var id=sheetIdFor_("B2B_GEO_Pipeline_DB.xlsx");
+    if(!id)throw Error("Pipeline DB binding missing");
+    var book=SpreadsheetApp.openById(id);
+    if(book.getName()!=="B2B_GEO_Pipeline_DB")throw Error("Unexpected DB workbook");
+    var headers=GEO_CONTRACT.columns.customer_leads;
+    var sheet=book.getSheetByName("Customer_Leads");
+    if(!sheet){sheet=book.insertSheet("Customer_Leads");sheet.getRange(1,1,1,headers.length).setNumberFormat("@").setValues([headers]).setFontWeight("bold");sheet.setFrozenRows(1);SpreadsheetApp.flush();}
+    var actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
+    if(actual.join("|")!==headers.join("|"))throw Error("Customer_Leads header mismatch; no overwrite performed");
+    return {ok:true,rows:Math.max(0,sheet.getLastRow()-1)};
+  }finally{lock.releaseLock();}
 }
