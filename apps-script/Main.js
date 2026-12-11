@@ -13,7 +13,7 @@
 // "not executed" and retry.
 // Public non-secret release marker: compare this exact value against the
 // deployed /exec health response before enabling the new frontend.
-var GEO_RELEASE_TAG_ = "geo-customer-lead-20261211-v1";
+var GEO_RELEASE_TAG_ = "geo-customer-lead-20261211-v2";
 function doGet(e) {
   // Never accept serialized API requests over GET: tokens in query strings leak
   // into browser history and intermediaries. The authenticated client uses POST.
@@ -1408,7 +1408,7 @@ SheetStore_.prototype.book_ = function (file) {
 // All configured runtime sheets must exist and retain their identity columns.
  // A missing workbook tab must never look like an empty Pipeline (zero records).
 var GEO_REQUIRED_RUNTIME_HEADERS_ = {
-  Customer_Leads: ["lead_id","customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","owner_user_id","region_id","interest","created_by_user_id","created_at","updated_at"],
+  Customer_Leads: ["lead_id","customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","owner_user_id","region_id","interest","created_by_user_id","created_at","updated_at","offers_json"],
   Snapshots: ["snapshot_id","snapshot_period","captured_at","opportunity_id","region_id","status"],
   Pipelines: ["opportunity_id","business_id","customer_name","region_id","owner_user_id","current_handler_user_id","stage_id","status","expected_close_month","updated_at","deleted_at","deleted_by_user_id","delete_reason"],
   Pipeline_Events: ["event_id","opportunity_id","event_type","actor_user_id","event_at"],
@@ -1678,6 +1678,7 @@ function debugGeoWriteReadiness() {
 // interpret user-provided text as a formula. Format columns BEFORE setValues.
 // Only explicitly textual fields receive TEXT format; amounts remain numeric.
 var GEO_PLAIN_TEXT_HEADERS_ = {
+  offers_json:true,
   audit_id: true, actor_user_id: true, business_id: true, contact_phone: true,
   created_month: true, employee_id: true, "employee_id / username": true,
   expected_close_month: true, snapshot_period: true, source_record_id: true,
@@ -2154,6 +2155,11 @@ function prepareGeoCustomerLeads() {
     var sheet=book.getSheetByName("Customer_Leads");
     if(!sheet){sheet=book.insertSheet("Customer_Leads");sheet.getRange(1,1,1,headers.length).setNumberFormat("@").setValues([headers]).setFontWeight("bold");sheet.setFrozenRows(1);SpreadsheetApp.flush();}
     var actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
+    if(actual.join("|")===headers.slice(0,-1).join("|")&&headers[headers.length-1]==="offers_json"){
+      if(sheet.getMaxColumns()<headers.length)sheet.insertColumnsAfter(sheet.getMaxColumns(),headers.length-sheet.getMaxColumns());
+      sheet.getRange(1,headers.length,1,1).setNumberFormat("@").setValue("offers_json").setFontWeight("bold");
+      SpreadsheetApp.flush();actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
+    }
     if(actual.join("|")!==headers.join("|"))throw Error("Customer_Leads header mismatch; no overwrite performed");
     return {ok:true,rows:Math.max(0,sheet.getLastRow()-1)};
   }finally{lock.releaseLock();}
