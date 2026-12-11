@@ -10,7 +10,6 @@ import MonthPicker from "@/components/MonthPicker";
 import RegionQuickFilter from "@/components/dashboard/RegionQuickFilter";
 import { isVisibleWorkspaceRegion } from "@/lib/pipelineVisibility";
 import PageHeader from "@/components/PageHeader";
-import { VisitDashboard } from "@/components/VisitWorkspace";
 import { regionDisplayContext } from "@/lib/pipelineListPresentation";
 import { withMePipelines } from "@/lib/dashboardQueue";
 import { pipelineStageDisplay } from "@/lib/pipelineStatusTabs";
@@ -269,7 +268,6 @@ export default function Dashboard() {
           </Panel>
         </div>
       )}
-      <VisitDashboard region={region} />
       <p className="text-[11px] text-muted-foreground">
         Metrics use the intersection of Created Month, Expected Close and permitted Region. Won is filtered by Expected Close, not by the actual Won date.
       </p>

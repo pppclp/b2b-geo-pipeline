@@ -153,10 +153,6 @@ export const db = {
   activity: {
     list: (filters = {}) => request("GET", "/activity-log", { query: filters }),
   },
-  visits: {
-    list: (query = {}) => request("GET", "/visits", { query }),
-    create: (body) => request("POST", "/visits", { body }),
-  },
   pipelineTrash: {
     list: () => request("GET", "/pipeline-trash"),
     delete: (id, reason, expected_updated_at) =>
