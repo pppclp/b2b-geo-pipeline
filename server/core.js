@@ -2050,7 +2050,7 @@ export function createCore({ contract, store, now, uuid }) {
     if (parts[0] === "session" && parts[1] === "me") {
       const r = actor.real;
       return { id: r.id, email: r.email, full_name: r.name, role: r.role,
-        api_contract_version: API_CONTRACT_VERSION, capabilities: [...REQUIRED_CAPABILITIES, UAT_EMAIL_ACTIVATION_CAPABILITY, "customer_lead_v1"] };
+        api_contract_version: API_CONTRACT_VERSION, capabilities: [...REQUIRED_CAPABILITIES, UAT_EMAIL_ACTIVATION_CAPABILITY, "customer_lead_v2"] };
     }
 
     if (parts[0] === "leads") {
