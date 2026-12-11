@@ -1,0 +1,69 @@
+// Customer-only records; no product or financial fields exist until Pipeline creation.
+export const LEAD_HEADERS=["lead_id","customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","owner_user_id","region_id","interest","created_by_user_id","created_at","updated_at"];
+const DB="B2B_GEO_Pipeline_DB.xlsx", TAB="Customer_Leads";
+const str=v=>String(v??"").trim();
+const uuidPattern="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const leadIdPattern=new RegExp("^LD-"+uuidPattern+"$","i");
+const linkPattern=new RegExp("^LEAD-(LD-"+uuidPattern+")-("+uuidPattern+")$","i");
+export const leadFromRequest=id=>str(id).match(linkPattern)?.[1]||"";
+const norm=v=>str(v).normalize("NFKC").toLowerCase().replace(/[\s.,()\-]/g,"");
+const interests=["new","follow_up","interested","not_interested"];
+const types=["Government","Enterprise","Industrial","SME","Education","Telco","Other"];
+const matchesCustomer=(a,b)=>{const x=str(a.business_id),y=str(b.business_id);return x&&y?x===y:!!norm(a.customer_name)&&norm(a.customer_name)===norm(b.customer_name);};
+const active=r=>!str(r.active)||/^(yes|true|1)$/i.test(str(r.active));
+const monthOf=v=>{const ms=Date.parse(v);return Number.isFinite(ms)?new Date(ms+25200000).toISOString().slice(0,7):"";};
+export function createLeadService({store,rows,findUser,scopeFn,now,HttpError,activeSalesChannelOptions}){
+ const fail=(status,message)=>{throw new HttpError(status,message);};
+ const table=()=>{const t=store.table(DB,TAB);if(!t||!LEAD_HEADERS.every(h=>t.headers.includes(h)))fail(503,"Customer_Leads schema unavailable; contact Admin");return t;};
+ const allowed=a=>["ae","sm","management","admin"].includes(a.role);
+ const writable=a=>allowed(a)&&a.real?.id===a.id;
+ const canSee=(a,l)=>allowed(a)&&(a.role==="ae"?a.id===l.owner_user_id:scopeFn(a)(l));
+ const text=(v,n,label,required=false)=>{const x=str(v);if((required&&!x)||x.length>n)fail(400,label+" is invalid");return x;};
+ function project(a,l,ps){
+   const linked=ps.filter(p=>leadFromRequest(p.client_request_id)===l.lead_id&&!str(p.deleted_at));
+   const visible=linked.filter(scopeFn(a)).map(p=>({id:p.opportunity_id,product_category_id:p.product_category_id,stage_id:p.stage_id,status:str(p.status).toLowerCase()}));
+   return {...l,pipelines:visible,converted:visible.length>0,can_create:writable(a)&&canSee(a,l)};
+ }
+ function list(a,q={}){
+   if(!allowed(a))fail(403,"Lead access denied");
+   const month=str(q.month),region=str(q.region);
+   if(month&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))fail(400,"Invalid month");
+   const ps=rows("opportunities");
+   return {items:table().rows.filter(l=>canSee(a,l)&&(!month||monthOf(l.created_at)===month)&&(!region||l.region_id===region)).map(l=>project(a,l,ps)).sort((a,b)=>str(b.created_at).localeCompare(str(a.created_at)))};
+ }
+ function create(a,input={}){
+   if(!writable(a))fail(403,"Lead write access denied");
+   const id=str(input.lead_id);if(!leadIdPattern.test(id))fail(400,"Invalid Lead ID");
+   const owner=str(input.owner_user_id),region=str(input.region_id),member=findUser(owner);
+   if(!member||member.role!=="ae"||!member.region_ids.includes(region)||!rows("regions").some(r=>r.region_id===region&&active(r)))fail(400,"Select an authorized Region and AE");
+   const stamp=now();
+   const l={lead_id:id,customer_name:text(input.customer_name,200,"Customer name",true),business_id:text(input.business_id,40,"Business ID"),customer_type:text(input.customer_type,50,"Customer type"),sales_channel:text(input.sales_channel,80,"Sales channel"),partner_name:text(input.partner_name,200,"Partner"),contact_name:text(input.contact_name,120,"Contact"),contact_phone:text(input.contact_phone,40,"Phone"),customer_location_text:text(input.customer_location_text,200,"Province"),remark:text(input.remark,500,"Remark"),owner_user_id:owner,region_id:region,interest:str(input.interest)||"new",created_by_user_id:a.real.id,created_at:stamp,updated_at:stamp};
+   if(l.business_id&&!/^\d+$/.test(l.business_id))fail(400,"Business ID must contain digits only");
+   if((l.customer_type&&!types.includes(l.customer_type))||!interests.includes(l.interest))fail(400,"Select valid customer type and interest");
+   if(l.sales_channel&&!activeSalesChannelOptions().some(x=>x.value===l.sales_channel))fail(400,"Select an active Sales Channel");
+   if(!canSee(a,l))fail(403,"Lead outside scope");
+   const t=table(),ps=rows("opportunities"),prior=t.rows.find(r=>r.lead_id===id);
+   if(prior){if(!canSee(a,prior)||prior.created_by_user_id!==a.real.id||LEAD_HEADERS.filter(h=>!["created_at","updated_at"].includes(h)).some(h=>str(prior[h])!==str(l[h])))fail(409,"Lead request ID already used");return project(a,prior,ps);}
+   if(t.rows.some(r=>matchesCustomer(r,l))||ps.some(r=>!str(r.deleted_at)&&matchesCustomer(r,l)))fail(409,"Customer already exists or matches an existing record. Search your Pipeline / Lead or contact your SM.");
+   t.rows.push(l);store.touch(DB,TAB);return project(a,l,ps);
+ }
+ function update(a,id,input={}){
+   if(!writable(a))fail(403,"Lead write access denied");
+   const t=table(),l=t.rows.find(r=>r.lead_id===id);
+   if(!l||!canSee(a,l))fail(404,"Lead not found");
+   if(str(input.expected_updated_at)!==str(l.updated_at))fail(409,"Lead changed. Refresh before editing.");
+   const interest=str(input.interest);if(!interests.includes(interest))fail(400,"Invalid lead status");
+   l.interest=interest;l.remark=text(input.remark,500,"Remark");l.updated_at=now();store.touch(DB,TAB);return project(a,l,rows("opportunities"));
+ }
+ function validateConversion(a,input){
+   const request=str(input.client_request_id);if(!request.startsWith("LEAD-"))return;
+   const id=leadFromRequest(request);if(!id||!writable(a))fail(403,"Invalid Lead conversion");
+   const l=table().rows.find(r=>r.lead_id===id);
+   if(!l||!canSee(a,l))fail(403,"Lead not available");
+   if(str(input.owner_id)!==l.owner_user_id||str(input.region_id)!==l.region_id||str(input.customer_name)!==str(l.customer_name)||str(input.business_id)!==str(l.business_id))fail(400,"Pipeline must retain Lead customer, owner and region");
+   if(str(input.stage_id)!=="STG001")fail(400,"New Lead Pipeline must start at Stage 1");
+   const prior=rows("opportunities").find(p=>p.client_request_id===request);
+   if(prior&&str(prior.deleted_at))fail(409,"Pipeline is in Recycle Bin; restore it instead");
+ }
+ return {list,create,update,validateConversion};
+}

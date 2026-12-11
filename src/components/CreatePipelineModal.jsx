@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Maximize2, Minimize2, RotateCcw } from "lucide-react";
 import { useData } from "@/lib/dataContext";
+import { useAuth } from "@/lib/AuthContext";
+import { db } from "@/api/client";
 import { CUSTOMER_TYPES } from "@/lib/pipeline";
 import { businessIdError } from "@/lib/pipelineValidation";
 import { calculateNetRc, formatNetRc } from "@/lib/netRc";
@@ -46,8 +48,14 @@ function Field({ label, required, error, children, className = "" }) {
   );
 }
 
-export default function CreatePipelineModal({ open, onClose, onSaved }) {
+export default function CreatePipelineModal({ open, onClose, onSaved, initialLead, startLead=false }) {
   const { master, activeStages, profile, createOpportunity, salesChannelOptions, ccpCheckOptions } = useData();
+  const {user}=useAuth();
+  const leadEnabled=!!user?.capabilities?.includes("customer_lead_v1")&&!profile?.isDemo;
+  const [mode,setMode]=useState("pipeline");
+  const [interest,setInterest]=useState("new");
+  const isLead=leadEnabled&&mode==="lead"&&!initialLead;
+  const leadFields=initialLead?Object.fromEntries(["customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","region_id"].map(k=>[k,initialLead[k]||""])):{};
   const [form, setForm] = useState(EMPTY);
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -57,16 +65,19 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
 
   useEffect(() => {
     if (open) {
+      setMode(startLead&&!initialLead&&leadEnabled?"lead":"pipeline");
+      setInterest("new");
       setClientRequestId(crypto.randomUUID());
-      setForm({ ...EMPTY, owner_id: profile?.app_role === "ae" ? profile.id : "" });
+      setForm({ ...EMPTY, owner_id: profile?.app_role === "ae" ? profile.id : "", ...leadFields, ...(initialLead?{owner_id:initialLead.owner_user_id}:{}), ...(!initialLead&&startLead&&profile?.region_ids?.length===1?{region_id:profile.region_ids[0]}:{}) });
       setSubmitted(false);
       setExpanded(false);
       setSaving(false);
       setSaveError("");
     }
-  }, [open, profile?.id, profile?.app_role]);
+  }, [open, profile?.id, profile?.app_role, initialLead?.lead_id, startLead, leadEnabled]);
 
   const set = (key, value) => {
+    if(initialLead&&["customer_name","business_id","region_id","owner_id"].includes(key))return;
     setForm((current) => {
       if (key !== "region_id") return { ...current, [key]: value };
       // Changing Region does not assign another AE or infer any geographic
@@ -134,7 +145,8 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
   if (!regionId || !regionOptions.some(r => r.id === regionId)) errors.region_id = "Select an authorized Region";
   if (!selectedOwner) errors.owner_id = "Select an AE";
   if (selectedOwner && regionId && !ownerHasRegion) errors.owner_id = "Selected AE is not authorized for this Region";
-  const hasErrors = Object.keys(errors).length > 0 || netRc === null;
+  if(isLead)for(const key of ["customer_type","sales_channel","product_category_id","quantity","price_per_sub","oc","expected_close_month"])delete errors[key];
+  const hasErrors = Object.keys(errors).length > 0 || (!isLead&&netRc === null);
 
   const dirty = Object.keys(EMPTY).some((key) =>
     key !== "owner_id" && form[key] !== EMPTY[key]
@@ -151,8 +163,12 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
     setSaving(true);
     setSaveError("");
     try {
+      if(isLead){
+        const saved=await db.leads.create({...Object.fromEntries(["customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","region_id"].map(k=>[k,form[k]])),lead_id:"LD-"+clientRequestId,owner_user_id:selectedOwner.id,interest});
+        onSaved?.(saved);onClose();return;
+      }
       const payload = {
-        client_request_id: clientRequestId,
+        client_request_id: initialLead ? "LEAD-"+initialLead.lead_id+"-"+clientRequestId : clientRequestId,
         customer_name: form.customer_name.trim(),
         business_id: form.business_id,
         customer_type: form.customer_type,
@@ -174,13 +190,13 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
         current_handler_id: selectedOwner.id,
         region_id: regionId,
         territory_id: territoryId || "",
-        stage_id: activeStages[0]?.id || "",
+        stage_id: initialLead ? (activeStages.find(s=>s.id==="STG001")?.id||"") : (activeStages[0]?.id || ""),
         scenario_id: smCanReview ? form.scenario_id : "",
         ccp_check_result: smCanReview ? form.ccp_check_result : "",
       };
       if (!payload.stage_id) throw new Error("No active Stage is configured");
-      await createOpportunity(payload);
-      onSaved?.();
+      const saved=await createOpportunity(payload);
+      onSaved?.(saved);
       onClose();
     } catch (error) {
       setSaveError(actionableErrorMessage(error));
@@ -198,7 +214,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
         onPointerDownOutside={(event) => { event.preventDefault(); requestClose(); }}
       >
         <DialogHeader className="flex-none border-b px-6 md:px-7 py-5 pr-24 text-left relative">
-          <DialogTitle className="text-xl font-semibold tracking-tight">สร้าง Pipeline ใหม่</DialogTitle>
+          <DialogTitle className="text-xl font-semibold tracking-tight">{isLead?"สร้าง Lead ใหม่":initialLead?"สร้าง Pipeline · Stage 1":"สร้าง Pipeline ใหม่"}</DialogTitle>
           <DialogDescription className="sr-only">Enter customer and product information to create a Pipeline.</DialogDescription>
           <Button
             type="button" variant="ghost" size="icon" aria-label={expanded ? "Collapse" : "Expand"}
@@ -212,11 +228,13 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
 
         <form id="new-pipeline-form" onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 min-h-0 overflow-y-auto px-6 md:px-7 py-5 space-y-5">
+            {leadEnabled&&!initialLead&&<div className="flex items-center gap-2 rounded-lg border p-2"><span className="text-xs text-muted-foreground mr-auto">Starting Stage</span>{[["lead","Lead"],["pipeline","Stage 1"]].map(([id,label])=><Button key={id} type="button" size="sm" variant={mode===id?"default":"outline"} onClick={()=>{setMode(id);setSubmitted(false);setSaveError("");}}>{label}</Button>)}</div>}
+            {initialLead&&<div className="rounded-lg border bg-muted/30 p-3 text-sm"><strong>{initialLead.customer_name}</strong><p className="text-xs text-muted-foreground">ข้อมูลลูกค้าเดิม · เลือก Product และกรอกข้อมูลขาย</p></div>}
             <section aria-labelledby="section-1">
               <SectionHeading number="1">ข้อมูลลูกค้า</SectionHeading>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                 <Field label="Region · ภาค" required error={submitted && errors.region_id}>
-                  <Select value={form.region_id} onValueChange={v => set("region_id", v)}>
+                  <Select disabled={!!initialLead} value={form.region_id} onValueChange={v => set("region_id", v)}>
                     <SelectTrigger aria-label="Region"><SelectValue placeholder="Select Region" /></SelectTrigger>
                     <SelectContent>{regionOptions.map(r =>
                       <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
@@ -241,7 +259,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
               {!ownerIsAE && (
                 <div className="mb-4 max-w-sm">
                   <Field label="AE Owner · เจ้าของงานขาย" required error={submitted && errors.owner_id}>
-                    <Select value={form.owner_id} onValueChange={(v) => set("owner_id", v)}>
+                    <Select disabled={!!initialLead} value={form.owner_id} onValueChange={(v) => set("owner_id", v)}>
                       <SelectTrigger aria-label="AE Owner · เจ้าของงานขาย"><SelectValue placeholder="Select AE" /></SelectTrigger>
                       <SelectContent>{aeMembers.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent>
                     </Select>
@@ -250,18 +268,18 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-4">
                 <Field label="ชื่อลูกค้า" required error={submitted && errors.customer_name}>
-                  <Input maxLength={200} value={form.customer_name} onChange={(e) => set("customer_name", e.target.value)} placeholder="Enter customer name" aria-invalid={submitted && !!errors.customer_name} />
+                  <Input readOnly={!!initialLead} maxLength={200} value={form.customer_name} onChange={(e) => set("customer_name", e.target.value)} placeholder="Enter customer name" aria-invalid={submitted && !!errors.customer_name} />
                 </Field>
                 <Field label="รหัสธุรกิจ (Business ID)" error={submitted && errors.business_id}>
-                  <Input type="text" inputMode="numeric" maxLength={40} value={form.business_id} onChange={(e) => set("business_id", e.target.value.replace(/\D/g, ""))} placeholder="ไม่บังคับกรอก (ไม่เกิน 40 หลัก)" aria-invalid={submitted && !!errors.business_id} />
+                  <Input readOnly={!!initialLead} type="text" inputMode="numeric" maxLength={40} value={form.business_id} onChange={(e) => set("business_id", e.target.value.replace(/\D/g, ""))} placeholder="ไม่บังคับกรอก (ไม่เกิน 40 หลัก)" aria-invalid={submitted && !!errors.business_id} />
                 </Field>
-                <Field label="ประเภทลูกค้า" required error={submitted && errors.customer_type}>
+                <Field label="ประเภทลูกค้า" required={!isLead} error={submitted && errors.customer_type}>
                   <Select value={form.customer_type} onValueChange={(v) => set("customer_type", v)}>
                     <SelectTrigger aria-label="ประเภทลูกค้า"><SelectValue placeholder="Select customer type" /></SelectTrigger>
                     <SelectContent>{CUSTOMER_TYPES.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
                   </Select>
                 </Field>
-                <Field label="ช่องทางการขาย" required>
+                <Field label="ช่องทางการขาย" required={!isLead}>
                   <Select value={form.sales_channel || ""} onValueChange={(v) => set("sales_channel", v)}>
                     <SelectTrigger aria-label="ช่องทางการขาย"><SelectValue placeholder="เลือกช่องทางการขาย" /></SelectTrigger>
                     <SelectContent>{salesChannelOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
@@ -285,6 +303,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
               </div>
             </section>
 
+            {isLead?<section className="border-t pt-5"><SectionHeading number="2">สถานะ Lead</SectionHeading><Field label="Customer Interest"><Select value={interest} onValueChange={setInterest}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{[["new","New Lead"],["follow_up","Follow-up"],["interested","Interested"],["not_interested","Not Interested"]].map(([id,label])=><SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent></Select></Field><p className="mt-2 text-xs text-muted-foreground">ยังไม่ต้องเลือกผลิตภัณฑ์หรือกรอกมูลค่า</p></section>:<>
             <section aria-labelledby="section-2" className="border-t pt-5">
               <SectionHeading number="2">ผลิตภัณฑ์และมูลค่างาน</SectionHeading>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
@@ -350,19 +369,19 @@ export default function CreatePipelineModal({ open, onClose, onSaved }) {
                       className="bg-slate-50/70 text-slate-500 border-slate-200 cursor-default"/>}
                 </Field>
               </div>
-            </section>
+            </section></>}
           </div>
 
           <footer className="flex-none border-t bg-white px-6 md:px-7 py-4">
             {saveError && <p role="alert" className="text-sm text-red-600 mb-3">{saveError}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button type="button" variant="outline" className="gap-2" disabled={saving} onClick={() => { setForm({ ...EMPTY, owner_id: ownerIsAE ? profile?.id : "" }); setSubmitted(false); setSaveError(""); }}>
+              <Button type="button" variant="outline" className="gap-2" disabled={saving||!!initialLead} onClick={() => { setForm({ ...EMPTY, owner_id: ownerIsAE ? profile?.id : "" }); setSubmitted(false); setSaveError(""); }}>
                 <RotateCcw className="h-4 w-4"/> ล้างข้อมูลที่กรอก
               </Button>
               <div className="flex items-center gap-2 ml-auto">
                 <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>ยกเลิก</Button>
                 <Button type="submit" disabled={saving} className="bg-red-600 text-white hover:bg-red-700 min-w-[142px]">
-                  {saving ? "กำลังสร้าง..." : "สร้าง Pipeline"}
+                  {saving ? "กำลังสร้าง..." : isLead?"บันทึก Lead":"สร้าง Pipeline"}
                 </Button>
               </div>
             </div>
