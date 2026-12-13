@@ -98,8 +98,10 @@ test("Unified controls remain visible even when an older backend is connected; L
   assert.match(pipeline,/const leadView=params\.get\("stage"\)==="lead"/);
   assert.doesNotMatch(pipeline,/leadEnabled&&/);
   assert.match(pipeline,/overflow-visible py-1/);
-  assert.match(pipeline,/ring-inset ring-current/);
+  assert.match(pipeline,/shadow-\[inset_0_0_0_1px_currentColor\]/);
   assert.match(modal,/\{!initialLead&&<div className="space-y-2">/);
   assert.match(modal,/if \(hasErrors \|\| saving \|\| \(isLead&&!leadReady\)\) return/);
   assert.match(modal,/disabled=\{saving\|\|\(isLead&&!leadReady\)\}/);
 });
+
+ test("Lead and Pipeline share identical header, chip size, and view-sensitive Excel action",()=>{assert.equal((pipeline.match(/const header=<PageHeader/g)||[]).length,1);assert.equal((pipeline.match(/\{header\}/g)||[]).length,2);assert.match(pipeline,/downloadLeadExcel\(filterLeadRows\(fresh.items,leadFilters\),maps\)/);assert.match(pipeline,/leadCount===null\?"—":leadCount/);assert.equal((pipeline.match(/inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid/g)||[]).length,3);});

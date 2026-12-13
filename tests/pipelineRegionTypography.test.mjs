@@ -27,7 +27,7 @@ test("Region chip styling stays neutral on Pipeline without changing shared Dash
 
 test("Pipeline Stage and Region chips are slightly denser and use matching hover palettes without changing Dashboard defaults",()=>{
  assert.ok(pipeline.includes('className="flex min-w-0 max-w-full flex-wrap items-center gap-2 overflow-visible py-1" role="group" aria-label="Quick filter by Stage"'));
- assert.ok(pipeline.includes('rounded-full border min-h-8 px-3 py-1.5 text-xs leading-5 font-medium'));
+ assert.ok(pipeline.includes('inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid px-3 text-xs leading-none font-medium'));
  assert.ok(pipeline.includes('STG001: "border-[#B7E4C7] bg-[#ECFDF3] text-[#2F855A] hover:bg-[#DCFCE7]"'));
  assert.ok(pipeline.includes('STG002: "border-[#BFDBFE] bg-[#EFF6FF] text-[#2563EB] hover:bg-[#DBEAFE]"'));
  assert.ok(pipeline.includes('STG003: "border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C] hover:bg-[#FFEDD5]"'));
