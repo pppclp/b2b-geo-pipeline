@@ -5,5 +5,7 @@
 - Schema migration: append offers_json to Customer_Leads, keeping original interest and every row intact. Legacy rows have no offers until user adds actual products; old linked Pipelines remain visible separately, never guessed/mapped. No migration from Visit Logs. No fake product data.
 ## Deployment
 1. Back up existing DB and Apps Script; use verified Build Copy-Paste Code.gs artifact. Replace generated full code, preserve Script Properties, manifest and deployment URL. Run editor-only prepareGeoCustomerLeads() once (idempotent append or create; unexpected headers stop). Never run setup().
-2. Deploy new version of existing web app. Health geo-customer-lead-20261211-v2; session customer_lead_v2. Old frontends do not activate v2 Lead UI; new frontend disables feature until backend v2 is active. Existing Pipeline stays available.
+2. Deploy new version of existing web app. Health geo-customer-lead-20261213-v2.1; session customer_lead_v2. Old frontends do not activate v2 Lead UI; new frontend disables feature until backend v2 is active. Existing Pipeline stays available.
 3. Verify authorized UAT with controlled test records: AE own region, SM scoped owners, Demo As read-only, one default product, add product, each of 3 statuses, selected Interested conversion(s), retry/deleted duplicate prevention, existing Lead KPI and commercial totals. Then deploy frontend and sign out/in. Rollback app/frontend together if needed; leave additive column intact.
+
+- New Leads require Customer Type and an active Sales Channel just like Stage 1. Existing Leads with historical blanks remain readable; complete missing fields during conversion. No new columns required for v2.1.
