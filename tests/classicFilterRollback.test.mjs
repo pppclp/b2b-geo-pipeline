@@ -55,8 +55,9 @@ test("List is default while Sort and Stage quick filters share the canonical Pip
   assert.match(pipeline,/const \[view, setView\] = useState\("list"\)/);
   assert.match(pipeline,/const \[sort, setSort\] = useState\("close_month"\)/);
   assert.match(pipeline,/Quick filter by Stage/);
-  assert.match(pipeline,/onClick=\{\(\) => onFilter\("stage", stage\.id\)\}/);
-  assert.match(pipeline,/aria-pressed=\{filters\.stage === stage\.id\}/);
+  assert.match(pipeline,/onClick=\{\(\)=>chooseStage\(stage\.id\)\}/);
+  assert.match(pipeline,/onFilter\("stage",id\)/);
+  assert.match(pipeline,/aria-pressed=\{!leadView&&filters\.stage===stage\.id&&filters\.status==="open"\}/);
   assert.match(pipeline,/min-w-\[1365px\]/);
   assert.match(pipeline,/min-w-\[1250px\]/);
   assert.match(pipeline,/stageCounts\.get\(stage\.id\)/);
@@ -78,4 +79,15 @@ test("Pipeline list separates owner and Current Handler, prioritizes assigned Wo
   assert.match(pipeline,/onClick=\{\(\) => openQuickView\(o\.id\)\}/);
   assert.match(pipeline,/Product details:/);
   assert.ok(!pipeline.includes('>Status</th>'),"Do not repeat default Open in a status column");
+});
+
+
+test("Unified Lead workspace uses a single ordered selector without mixing opportunity counts",()=>{
+  const bar=pipeline.slice(pipeline.indexOf("const stageBar="),pipeline.indexOf("const onCreated="));
+  assert.ok(bar.indexOf('chooseStage("lead")')<bar.indexOf("All Pipelines"));
+  assert.ok(bar.indexOf("All Pipelines")<bar.indexOf("activeStages.map"));
+  assert.match(bar,/filteredWithoutStage\.length/);
+  assert.doesNotMatch(pipeline,/aria-label="Pipeline stage"/);
+  assert.match(pipeline,/params\.get\("stage"\)!=="lead"/);
+  assert.match(pipeline,/startLead onClose/);
 });

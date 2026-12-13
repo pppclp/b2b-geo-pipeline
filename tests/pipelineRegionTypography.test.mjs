@@ -79,7 +79,7 @@ test("Pipeline-specific Thai and English use real font weights without changing 
  assert.ok(css.includes('font-family: "Inter", "Noto Sans Thai"'));
  assert.ok(css.includes('font-synthesis: none'));
  assert.ok(css.includes('--font-body: "Inter", "LINE Seed Sans TH"'));
- assert.equal((pipeline.match(/className="geo-page pipeline-typography"/g)||[]).length,2);
+ assert.equal((pipeline.match(/className="geo-page pipeline-typography"/g)||[]).length,3);
  assert.ok(pipeline.includes('text-[13px] leading-5" title={o.customer_name}'));
  assert.ok(pipeline.includes('px-2.5 py-1.5 text-[12px] font-normal text-muted-foreground'));
 });

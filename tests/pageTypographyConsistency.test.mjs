@@ -19,7 +19,7 @@ test("Dashboard and Pipeline reuse the same aligned heading and page padding", (
     assert.doesNotMatch(source, /p-5 md:p-7 max-w-\[1400px\]/);
   }
   assert.match(dashboard, /title="Dashboard"/);
-  assert.match(pipeline, /title="Pipeline"/);
+  assert.match(pipeline, /title="Lead &amp; Pipeline"/);
   assert.doesNotMatch(dashboard, /"Management Dashboard"/);
   assert.doesNotMatch(pipeline, /md:text-xl">Pipeline<\/h1>/);
 });
