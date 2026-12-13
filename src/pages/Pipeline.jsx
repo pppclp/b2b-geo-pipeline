@@ -43,10 +43,10 @@ const SORTS = [
 
 export default function Pipeline() {
   const { scopedOpportunities, opportunities, activeStages, maps, master, profile, config, taskEntries, loading, error, refresh } = useData();
-  const leadEnabled=useLeadEnabled();
+  const leadReady=useLeadEnabled();
   const alertCtx = overdueContext(maps, master, config);
   const [params, setParams] = useSearchParams();
-  const leadView=leadEnabled&&params.get("stage")==="lead";
+  const leadView=params.get("stage")==="lead";
   const [leadRevision,setLeadRevision]=useState(0);
   const navigate = useNavigate();
   const [view, setView] = useState("list");
@@ -259,17 +259,17 @@ export default function Pipeline() {
     onFilter("stage",id);
     if(id)setView("list");
   };
-  const showStageBar=leadEnabled||filters.status==="open";
-  const stageBar=showStageBar&&<div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Quick filter by Stage">
-    {leadEnabled&&<><button type="button" onClick={()=>chooseStage("lead")} aria-pressed={leadView} className={"shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "+(leadView?"border-amber-700 bg-amber-100 text-amber-900 ring-1 ring-amber-700":"border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100")}>Lead</button><span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border"/></>}
-    <button type="button" onClick={()=>chooseStage("")} aria-pressed={!leadView&&!filters.stage&&filters.status==="open"} className={"shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "+(!leadView&&!filters.stage&&filters.status==="open"?"border-foreground/50 bg-secondary text-foreground ring-1 ring-foreground/25":"border-border text-muted-foreground hover:bg-secondary")}>All Pipelines{filters.status==="open"&&<span className="ml-1 tabular-nums">{filteredWithoutStage.length}</span>}</button>
-    {activeStages.map(stage=><button type="button" key={stage.id} onClick={()=>chooseStage(stage.id)} aria-pressed={!leadView&&filters.stage===stage.id&&filters.status==="open"} className={"shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "+(stageFilterTones[stage.id]||"border-border bg-secondary text-foreground")+(!leadView&&filters.stage===stage.id&&filters.status==="open"?" ring-1 ring-current":"")}>{stage.name}{filters.status==="open"&&<span className="ml-1 tabular-nums">{stageCounts.get(stage.id)||0}</span>}</button>)}
+  const showStageBar=true;
+  const stageBar=showStageBar&&<div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 overflow-visible py-1" role="group" aria-label="Quick filter by Stage">
+    {<><button type="button" onClick={()=>chooseStage("lead")} aria-pressed={leadView} className={"shrink-0 whitespace-nowrap rounded-full border min-h-8 px-3 py-1.5 text-xs leading-5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(leadView?"border-amber-700 bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-700":"border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100")}>Lead</button><span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border"/></>}
+    <button type="button" onClick={()=>chooseStage("")} aria-pressed={!leadView&&!filters.stage&&filters.status==="open"} className={"shrink-0 whitespace-nowrap rounded-full border min-h-8 px-3 py-1.5 text-xs leading-5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(!leadView&&!filters.stage&&filters.status==="open"?"border-foreground/50 bg-secondary text-foreground ring-1 ring-inset ring-foreground/25":"border-border text-muted-foreground hover:bg-secondary")}>All Pipelines{filters.status==="open"&&<span className="ml-1 tabular-nums">{filteredWithoutStage.length}</span>}</button>
+    {activeStages.map(stage=><button type="button" key={stage.id} onClick={()=>chooseStage(stage.id)} aria-pressed={!leadView&&filters.stage===stage.id&&filters.status==="open"} className={"shrink-0 whitespace-nowrap rounded-full border min-h-8 px-3 py-1.5 text-xs leading-5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(stageFilterTones[stage.id]||"border-border bg-secondary text-foreground")+(!leadView&&filters.stage===stage.id&&filters.status==="open"?" ring-1 ring-inset ring-current":"")}>{stage.name}{filters.status==="open"&&<span className="ml-1 tabular-nums">{stageCounts.get(stage.id)||0}</span>}</button>)}
   </div>;
   const onCreated=saved=>{
     if(saved?.lead_id){setLeadRevision(n=>n+1);if(!leadView)chooseStage("lead");}
     else if(leadView)chooseStage("");
   };
-  const createButton=<Button size="sm" className="h-10 min-w-0 flex-1 rounded-xl bg-[#D71935] px-3 text-xs font-semibold text-white hover:bg-[#BE1230] sm:h-9 sm:flex-none sm:text-sm" onClick={()=>setFormOpen(true)}><Plus className="w-4 h-4 mr-1.5"/> {leadEnabled?"Create":"สร้าง Pipeline"}</Button>;
+  const createButton=<Button type="button" title="สร้าง Pipeline หรือ Lead" className="h-10 min-h-10 shrink-0 rounded-xl bg-[#D71935] px-4 text-sm leading-5 font-semibold text-white shadow-none hover:bg-[#BE1230] focus-visible:ring-inset" onClick={()=>setFormOpen(true)}><Plus className="h-4 w-4 shrink-0"/> Create</Button>;
   if(leadView)return <div className="geo-page pipeline-typography">
     <PageHeader title="Lead &amp; Pipeline" className="mb-4" actions={!profile?.isDemo&&createButton}/>
     <div className="mb-4">{stageBar}</div>
@@ -283,7 +283,7 @@ export default function Pipeline() {
         description={`${sorted.length} ${filters.status === "open" ? "Open " : filters.status === "won" ? "Won " : filters.status === "lost" ? "Lost " : ""}Pipelines`}
         className="mb-4"
         actions={
-          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
           <Button variant="outline" size="sm" className="h-10 rounded-xl px-2 text-xs sm:h-9 sm:px-3 sm:text-sm"
             onClick={() => navigate("/pipeline-trash")} title="ดูรายการ Pipeline ที่ลบและกู้คืนได้">
             <Trash2 className="w-4 h-4 mr-1.5" /> ถังขยะ
@@ -299,6 +299,7 @@ export default function Pipeline() {
       />
 
       <div className="mb-4">{stageBar}</div>
+      {!leadReady&&<p role="status" className="mb-3 text-xs leading-5 text-amber-800">Lead ยังไม่พร้อมใช้งาน · Apps Script ต้องเป็นเวอร์ชันที่รองรับ Lead V2 <button type="button" className="ml-1 underline" onClick={()=>window.location.reload()}>ตรวจสอบอีกครั้ง</button></p>}
       {exportError && <p role="alert" className="text-sm text-red-600 mb-3">{exportError}</p>}
       {!loading && !error && scopedOpportunities.length === 0 && (
         <p role="status" className="text-sm text-muted-foreground mb-3">

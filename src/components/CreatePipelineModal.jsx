@@ -52,10 +52,10 @@ function Field({ label, required, error, children, className = "" }) {
 export default function CreatePipelineModal({ open, onClose, onSaved, initialLead, initialOffer, startLead=false }) {
   const { master, activeStages, profile, createOpportunity, salesChannelOptions, ccpCheckOptions } = useData();
   const {user}=useAuth();
-  const leadEnabled=!!user?.capabilities?.includes("customer_lead_v2")&&!profile?.isDemo;
+  const leadReady=!!user?.capabilities?.includes("customer_lead_v2")&&!profile?.isDemo;
   const [mode,setMode]=useState("pipeline");
   const [offers,setOffers]=useState([]);
-  const isLead=leadEnabled&&mode==="lead"&&!initialLead;
+  const isLead=mode==="lead"&&!initialLead;
   const leadFields=initialLead?Object.fromEntries(["customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","region_id"].map(k=>[k,initialLead[k]||""])):{};
   const [form, setForm] = useState(EMPTY);
   const [expanded, setExpanded] = useState(false);
@@ -66,7 +66,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
 
   useEffect(() => {
     if (open) {
-      setMode(startLead&&!initialLead&&leadEnabled?"lead":"pipeline");
+      setMode(startLead&&!initialLead?"lead":"pipeline");
       setOffers([blankOffer()]);
       setClientRequestId(crypto.randomUUID());
       setForm({ ...EMPTY, owner_id: profile?.app_role === "ae" ? profile.id : "", ...leadFields, ...(initialLead?{owner_id:initialLead.owner_user_id,product_category_id:initialOffer?.product_category_id||"",product_details:initialOffer?.product_details||""}:{}), ...(!initialLead&&profile?.app_role==="ae"&&profile?.region_ids?.length===1?{region_id:profile.region_ids[0]}:{}) });
@@ -75,7 +75,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
       setSaving(false);
       setSaveError("");
     }
-  }, [open, profile?.id, profile?.app_role, initialLead?.lead_id, initialOffer?.offer_id, startLead, leadEnabled]);
+  }, [open, profile?.id, profile?.app_role, initialLead?.lead_id, initialOffer?.offer_id, startLead]);
 
   const set = (key, value) => {
     if(initialLead&&["customer_name","business_id","region_id","owner_id","product_category_id","product_details"].includes(key))return;
@@ -160,7 +160,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
   const submit = async (event) => {
     event.preventDefault();
     setSubmitted(true);
-    if (hasErrors || saving) return;
+    if (hasErrors || saving || (isLead&&!leadReady)) return;
     setSaving(true);
     setSaveError("");
     try {
@@ -215,7 +215,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
         onPointerDownOutside={(event) => { event.preventDefault(); requestClose(); }}
       >
         <DialogHeader className="flex-none border-b px-6 md:px-7 py-5 pr-24 text-left relative">
-          <DialogTitle className="text-xl font-semibold tracking-tight">{initialLead?"สร้าง Pipeline · Stage 1":leadEnabled?"สร้างรายการใหม่":"สร้าง Pipeline ใหม่"}</DialogTitle>
+          <DialogTitle className="text-xl font-semibold tracking-tight">{initialLead?"สร้าง Pipeline · Stage 1":"สร้างรายการใหม่"}</DialogTitle>
           <DialogDescription className="sr-only">Enter customer and product information to create a Pipeline.</DialogDescription>
           <Button
             type="button" variant="ghost" size="icon" aria-label={expanded ? "Collapse" : "Expand"}
@@ -229,7 +229,8 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
 
         <form id="new-pipeline-form" onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 min-h-0 overflow-y-auto px-6 md:px-7 py-5 space-y-5">
-            {leadEnabled&&!initialLead&&<div className="space-y-2"><Label className="text-sm font-medium">ประเภทการบันทึก</Label><div role="group" aria-label="ประเภทการบันทึก" className="grid grid-cols-1 gap-2 sm:grid-cols-2">{[{id:"lead",label:"Lead",description:"บันทึกลูกค้าและผลิตภัณฑ์ที่นำเสนอ"},{id:"pipeline",label:"Pipeline",description:"มีโอกาสขาย พร้อมระบุมูลค่างาน"}].map(({id,label,description})=><button key={id} type="button" aria-pressed={mode===id} disabled={saving} onClick={()=>{setMode(id);setSubmitted(false);setSaveError("");}} className={"rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "+(mode===id?"border-[#D71935] bg-[#D71935] text-white":"border-border bg-card text-foreground hover:border-[#D71935]")}><span className="flex items-center justify-between text-sm font-semibold">{label}{mode===id&&<Check className="h-4 w-4" aria-hidden="true"/>}</span><span className={"mt-1 block text-xs "+(mode===id?"text-white":"text-muted-foreground")}>{description}</span></button>)}</div></div>}
+            {!initialLead&&<div className="space-y-2"><Label className="text-sm font-medium">ประเภทการบันทึก</Label><div role="group" aria-label="ประเภทการบันทึก" className="grid grid-cols-1 gap-2 sm:grid-cols-2">{[{id:"lead",label:"Lead",description:"บันทึกลูกค้าและผลิตภัณฑ์ที่นำเสนอ"},{id:"pipeline",label:"Pipeline",description:"มีโอกาสขาย พร้อมระบุมูลค่างาน"}].map(({id,label,description})=><button key={id} type="button" aria-pressed={mode===id} disabled={saving} onClick={()=>{setMode(id);setSubmitted(false);setSaveError("");}} className={"min-h-[76px] w-full rounded-xl border p-3 text-left leading-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(mode===id?"border-[#D71935] bg-[#D71935] text-white":"border-border bg-card text-foreground hover:border-[#D71935]")}><span className="flex items-center justify-between text-sm font-semibold">{label}{mode===id&&<Check className="h-4 w-4" aria-hidden="true"/>}</span><span className={"mt-1 block text-xs "+(mode===id?"text-white":"text-muted-foreground")}>{description}</span></button>)}</div></div>}
+            {isLead&&!leadReady&&<p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">{profile?.isDemo?"Demo mode: ไม่สามารถบันทึก Lead ได้":"ยังไม่สามารถบันทึก Lead ได้ เนื่องจาก Apps Script ไม่รองรับ Lead V2 กรุณาอัปเดต Backend แล้วเข้าเว็บไซต์ใหม่"}</p>}
             {initialLead&&<div className="rounded-lg border bg-muted/30 p-3 text-sm"><strong>{initialLead.customer_name}</strong><p className="text-xs text-muted-foreground">ข้อมูลลูกค้าและผลิตภัณฑ์เดิม · กรอกข้อมูลขาย</p></div>}
             <section aria-labelledby="section-1">
               <SectionHeading number="1">ข้อมูลลูกค้า</SectionHeading>
@@ -380,9 +381,9 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
               <Button type="button" variant="outline" className="gap-2" disabled={saving||!!initialLead} onClick={() => { setForm({ ...EMPTY, owner_id: ownerIsAE ? profile?.id : "",region_id:ownerIsAE&&profile?.region_ids?.length===1?profile.region_ids[0]:"" }); setOffers([blankOffer()]); setSubmitted(false); setSaveError(""); }}>
                 <RotateCcw className="h-4 w-4"/> ล้างข้อมูลที่กรอก
               </Button>
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>ยกเลิก</Button>
-                <Button type="submit" disabled={saving} className="bg-red-600 text-white hover:bg-red-700 min-w-[142px]">
+                <Button type="submit" disabled={saving||(isLead&&!leadReady)} className="min-h-10 min-w-[142px] rounded-xl bg-[#D71935] px-4 py-2 leading-5 text-white shadow-none hover:bg-[#BE1230] focus-visible:ring-inset">
                   {saving ? "กำลังสร้าง..." : isLead?"บันทึก Lead":"สร้าง Pipeline"}
                 </Button>
               </div>
