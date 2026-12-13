@@ -12,3 +12,8 @@
 
 ## V2.2 — unified Lead & Pipeline workspace
 One stage selector (Lead | All Pipelines | active commercial stages), shared search/region when crossing views, no separate Lead/Pipeline tabs. Default remains All Pipelines. Single + Create button; selects Lead in Lead view, Pipeline otherwise, with a red active type choice. Lead-only filters are local over the authorized API result; only fetch Leads when the Lead view mounts or after a write/retry. Index linked opportunity records once per request. No cross-request permission or sales-data caching; no new sheet columns. Measure latency in live UAT before making speed claims.
+
+## UI compatibility correction
+The Lead selector and + Create are always visible in the unified workspace. If the authenticated backend does not advertise customer_lead_v2, Lead reads and writes remain blocked with an explicit deployment warning; ordinary Pipeline actions remain available. Update the existing Apps Script deployment and sign in again. The stage bar wraps instead of clipping external selection rings; active states use inset rings. No backend/schema changes for this UI correction.
+
+Shared header actions, fixed-height chips, Lead counts and current-view export. Lead count is distinct customers, not product rows; show an em dash if unavailable. Lead export rechecks authorized Lead list and applies current filters, with separate customer count and product rows. Trash button still opens existing Pipeline recycle bin; no Lead delete/restore API. Initialize Customer_Leads with the required headers before deployment (no dummy rows).
