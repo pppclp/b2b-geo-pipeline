@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Maximize2, Minimize2, RotateCcw } from "lucide-react";
+import { Maximize2, Minimize2, RotateCcw, Check } from "lucide-react";
 import { useData } from "@/lib/dataContext";
 import { useAuth } from "@/lib/AuthContext";
 import { db } from "@/api/client";
@@ -151,7 +151,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
 
   const dirty = Object.keys(EMPTY).some((key) =>
     key !== "owner_id" && form[key] !== EMPTY[key]
-  );
+  ) || (isLead&&offers.some(o=>o.product_category_id||o.product_details||o.interest));
   const requestClose = () => {
     if (saving) return;
     if (!dirty || window.confirm("Discard changes to this Pipeline?")) onClose();
@@ -215,7 +215,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
         onPointerDownOutside={(event) => { event.preventDefault(); requestClose(); }}
       >
         <DialogHeader className="flex-none border-b px-6 md:px-7 py-5 pr-24 text-left relative">
-          <DialogTitle className="text-xl font-semibold tracking-tight">{isLead?"สร้าง Lead ใหม่":initialLead?"สร้าง Pipeline · Stage 1":"สร้าง Pipeline ใหม่"}</DialogTitle>
+          <DialogTitle className="text-xl font-semibold tracking-tight">{initialLead?"สร้าง Pipeline · Stage 1":leadEnabled?"สร้างรายการใหม่":"สร้าง Pipeline ใหม่"}</DialogTitle>
           <DialogDescription className="sr-only">Enter customer and product information to create a Pipeline.</DialogDescription>
           <Button
             type="button" variant="ghost" size="icon" aria-label={expanded ? "Collapse" : "Expand"}
@@ -229,7 +229,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
 
         <form id="new-pipeline-form" onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 min-h-0 overflow-y-auto px-6 md:px-7 py-5 space-y-5">
-            {leadEnabled&&!initialLead&&<div className="flex items-center gap-2 rounded-lg border p-2"><span className="text-xs text-muted-foreground mr-auto">Starting Stage</span>{[["lead","Lead"],["pipeline","Stage 1"]].map(([id,label])=><Button key={id} type="button" size="sm" variant={mode===id?"default":"outline"} onClick={()=>{setMode(id);setSubmitted(false);setSaveError("");}}>{label}</Button>)}</div>}
+            {leadEnabled&&!initialLead&&<div className="space-y-2"><Label className="text-sm font-medium">ประเภทการบันทึก</Label><div role="group" aria-label="ประเภทการบันทึก" className="grid grid-cols-1 gap-2 sm:grid-cols-2">{[{id:"lead",label:"Lead",description:"บันทึกลูกค้าและผลิตภัณฑ์ที่นำเสนอ"},{id:"pipeline",label:"Pipeline",description:"มีโอกาสขาย พร้อมระบุมูลค่างาน"}].map(({id,label,description})=><button key={id} type="button" aria-pressed={mode===id} disabled={saving} onClick={()=>{setMode(id);setSubmitted(false);setSaveError("");}} className={"rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "+(mode===id?"border-[#D71935] bg-[#D71935] text-white":"border-border bg-card text-foreground hover:border-[#D71935]")}><span className="flex items-center justify-between text-sm font-semibold">{label}{mode===id&&<Check className="h-4 w-4" aria-hidden="true"/>}</span><span className={"mt-1 block text-xs "+(mode===id?"text-white":"text-muted-foreground")}>{description}</span></button>)}</div></div>}
             {initialLead&&<div className="rounded-lg border bg-muted/30 p-3 text-sm"><strong>{initialLead.customer_name}</strong><p className="text-xs text-muted-foreground">ข้อมูลลูกค้าและผลิตภัณฑ์เดิม · กรอกข้อมูลขาย</p></div>}
             <section aria-labelledby="section-1">
               <SectionHeading number="1">ข้อมูลลูกค้า</SectionHeading>

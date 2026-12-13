@@ -46,13 +46,17 @@ export function createLeadService({store,rows,findUser,scopeFn,now,HttpError,act
    if(serialized.length>45000)fail(400,"Product descriptions exceed the Lead storage limit");
    return serialized;
  }
- function project(a,l,ps){
-   const linked=ps.filter(p=>leadFromRequest(p.client_request_id)===l.lead_id&&!str(p.deleted_at));
-   const visible=linked.filter(scopeFn(a)).map(p=>({id:p.opportunity_id,product_category_id:p.product_category_id,stage_id:p.stage_id,status:str(p.status).toLowerCase()}));
+ function indexLinks(a,ps){
+   const byRequest=new Map(),byLead=new Map(),visibleRequests=new Set(),scope=scopeFn(a);
+   for(const p of ps){const id=leadFromRequest(p.client_request_id);if(!id)continue;const key=p.client_request_id;if(!byRequest.has(key))byRequest.set(key,p);if(!str(p.deleted_at)&&scope(p)){const group=byLead.get(id)||[];group.push({id:p.opportunity_id,product_category_id:p.product_category_id,stage_id:p.stage_id,status:str(p.status).toLowerCase()});byLead.set(id,group);if(byRequest.get(key)===p)visibleRequests.add(key);}}
+   return {byRequest,byLead,visibleRequests};
+ }
+ function project(a,l,ps,index=indexLinks(a,ps)){
+   const visible=index.byLead.get(l.lead_id)||[];
    const {offers_json,interest:legacyInterest,...customer}=l;
    const offers=storedOffers(l).map(o=>{
-     const p=ps.find(p=>p.client_request_id===requestFor(l,o));
-     const visiblePipeline=p&&!str(p.deleted_at)&&scopeFn(a)(p);
+     const key=requestFor(l,o),p=index.byRequest.get(key);
+     const visiblePipeline=p&&index.visibleRequests.has(key);
      return {...o,linked:!!p,pipeline_id:visiblePipeline?p.opportunity_id:"",pipeline_stage_id:visiblePipeline?p.stage_id:"",pipeline_status:visiblePipeline?str(p.status).toLowerCase():""};
    });
    return {...customer,offers,pipelines:visible,converted:visible.length>0,can_create:writable(a)&&canSee(a,l)};
@@ -61,8 +65,8 @@ export function createLeadService({store,rows,findUser,scopeFn,now,HttpError,act
    if(!allowed(a))fail(403,"Lead access denied");
    const month=str(q.month),region=str(q.region);
    if(month&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))fail(400,"Invalid month");
-   const ps=rows("opportunities");
-   return {items:table().rows.filter(l=>canSee(a,l)&&(!month||monthOf(l.created_at)===month)&&(!region||l.region_id===region)).map(l=>project(a,l,ps)).sort((a,b)=>str(b.created_at).localeCompare(str(a.created_at)))};
+   const ps=rows("opportunities"),index=indexLinks(a,ps);
+   return {items:table().rows.filter(l=>canSee(a,l)&&(!month||monthOf(l.created_at)===month)&&(!region||l.region_id===region)).map(l=>project(a,l,ps,index)).sort((a,b)=>str(b.created_at).localeCompare(str(a.created_at)))};
  }
  function create(a,input={}){
    if(!writable(a))fail(403,"Lead write access denied");
