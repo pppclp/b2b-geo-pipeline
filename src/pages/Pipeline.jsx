@@ -46,6 +46,8 @@ export default function Pipeline() {
   const leadEnabled=useLeadEnabled();
   const alertCtx = overdueContext(maps, master, config);
   const [params, setParams] = useSearchParams();
+  const leadView=leadEnabled&&params.get("stage")==="lead";
+  const [leadRevision,setLeadRevision]=useState(0);
   const navigate = useNavigate();
   const [view, setView] = useState("list");
   const [sort, setSort] = useState("close_month");
@@ -77,7 +79,7 @@ export default function Pipeline() {
     if (params.get("won_month")) f.won_month = params.get("won_month");
     if (params.get("lost_month")) f.lost_month = params.get("lost_month");
     if (params.get("lost_reason")) f.lost_reason = params.get("lost_reason");
-    if (params.get("stage")) f.stage = params.get("stage");
+    if (params.get("stage") && params.get("stage")!=="lead") f.stage = params.get("stage");
     if (params.get("search")) f.search = params.get("search");
     if (params.get("status")) f.status = params.get("status");
     if (profile?.app_role === "sm" && params.get("sm_info") === "missing") f.sm_info = "missing";
@@ -232,7 +234,7 @@ export default function Pipeline() {
   // Never present stale totals after a failed batch read as current data.
   if (loading || error) return (
     <div className="geo-page pipeline-typography">
-      <PageHeader title="Pipeline" className="mb-4" />
+      <PageHeader title="Lead &amp; Pipeline" className="mb-4" />
       <div role={error?"alert":"status"} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
         <AlertTriangle className="w-4 h-4 text-muted-foreground" aria-hidden="true"/>
         <span className="flex-1 text-sm">{error ? actionableErrorMessage(error, "load") : "Loading Pipeline data…"}</span>
@@ -242,11 +244,42 @@ export default function Pipeline() {
   );
 
 
-  if(leadEnabled&&params.get("stage")==="lead")return <div className="geo-page pipeline-typography space-y-4"><PageHeader title="Pipeline" description="Lead · ยังไม่เกิด Sales Opportunity"/><div className="flex gap-2 border-b pb-2" aria-label="Pipeline stage"><Button variant="secondary" aria-current="page">Lead</Button><Button variant="ghost" onClick={()=>setParams({})}>Pipeline</Button></div><LeadWorkspace/></div>;
+  // Lead is a view selector, not an opportunity stage. Only shared filters
+  // follow the user across the Lead/Pipeline boundary.
+  const chooseStage = (id) => {
+    if(id==="lead"||leadView||filters.status!=="open"){
+      const next=new URLSearchParams();
+      if(filters.search)next.set("search",filters.search);
+      if(filters.region)next.set("region",filters.region);
+      if(id)next.set("stage",id);
+      setParams(next);
+      if(id&&id!=="lead")setView("list");
+      return;
+    }
+    onFilter("stage",id);
+    if(id)setView("list");
+  };
+  const showStageBar=leadEnabled||filters.status==="open";
+  const stageBar=showStageBar&&<div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Quick filter by Stage">
+    {leadEnabled&&<><button type="button" onClick={()=>chooseStage("lead")} aria-pressed={leadView} className={"shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "+(leadView?"border-amber-700 bg-amber-100 text-amber-900 ring-1 ring-amber-700":"border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100")}>Lead</button><span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border"/></>}
+    <button type="button" onClick={()=>chooseStage("")} aria-pressed={!leadView&&!filters.stage&&filters.status==="open"} className={"shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "+(!leadView&&!filters.stage&&filters.status==="open"?"border-foreground/50 bg-secondary text-foreground ring-1 ring-foreground/25":"border-border text-muted-foreground hover:bg-secondary")}>All Pipelines{filters.status==="open"&&<span className="ml-1 tabular-nums">{filteredWithoutStage.length}</span>}</button>
+    {activeStages.map(stage=><button type="button" key={stage.id} onClick={()=>chooseStage(stage.id)} aria-pressed={!leadView&&filters.stage===stage.id&&filters.status==="open"} className={"shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "+(stageFilterTones[stage.id]||"border-border bg-secondary text-foreground")+(!leadView&&filters.stage===stage.id&&filters.status==="open"?" ring-1 ring-current":"")}>{stage.name}{filters.status==="open"&&<span className="ml-1 tabular-nums">{stageCounts.get(stage.id)||0}</span>}</button>)}
+  </div>;
+  const onCreated=saved=>{
+    if(saved?.lead_id){setLeadRevision(n=>n+1);if(!leadView)chooseStage("lead");}
+    else if(leadView)chooseStage("");
+  };
+  const createButton=<Button size="sm" className="h-10 min-w-0 flex-1 rounded-xl bg-[#D71935] px-3 text-xs font-semibold text-white hover:bg-[#BE1230] sm:h-9 sm:flex-none sm:text-sm" onClick={()=>setFormOpen(true)}><Plus className="w-4 h-4 mr-1.5"/> {leadEnabled?"Create":"สร้าง Pipeline"}</Button>;
+  if(leadView)return <div className="geo-page pipeline-typography">
+    <PageHeader title="Lead &amp; Pipeline" className="mb-4" actions={!profile?.isDemo&&createButton}/>
+    <div className="mb-4">{stageBar}</div>
+    <LeadWorkspace search={filters.search||""} onSearch={v=>onFilter("search",v)} region={filters.region||""} onRegion={v=>onFilter("region",v)} externalRevision={leadRevision}/>
+    <OpportunityForm open={formOpen} startLead onClose={()=>setFormOpen(false)} onSaved={onCreated}/>
+  </div>;
   return (
     <div className="geo-page pipeline-typography">
       <PageHeader
-        title="Pipeline"
+        title="Lead &amp; Pipeline"
         description={`${sorted.length} ${filters.status === "open" ? "Open " : filters.status === "won" ? "Won " : filters.status === "lost" ? "Lost " : ""}Pipelines`}
         className="mb-4"
         actions={
@@ -260,14 +293,12 @@ export default function Pipeline() {
             title="Export เฉพาะ Pipeline ที่คุณมีสิทธิ์เห็นและตรงกับ Filter ปัจจุบัน">
             <Download className="w-4 h-4 mr-1.5" /> {exporting ? "Generating Excel…" : "Export Excel"}
           </Button>
-          <Button size="sm" className="h-10 min-w-0 flex-1 rounded-xl bg-primary px-2 text-xs text-primary-foreground sm:h-9 sm:flex-none sm:px-3 sm:text-sm" onClick={() => setFormOpen(true)}>
-            <Plus className="w-4 h-4 mr-1.5" /> สร้าง Pipeline
-          </Button>
+          {createButton}
           </div>
         }
       />
 
-      {leadEnabled&&<div className="mb-3 flex items-center gap-2 border-b pb-2" aria-label="Pipeline stage"><Button variant="ghost" size="sm" onClick={()=>setParams({stage:"lead"})}>Lead</Button><Button variant="secondary" size="sm" aria-current="page">Pipeline</Button></div>}
+      <div className="mb-4">{stageBar}</div>
       {exportError && <p role="alert" className="text-sm text-red-600 mb-3">{exportError}</p>}
       {!loading && !error && scopedOpportunities.length === 0 && (
         <p role="status" className="text-sm text-muted-foreground mb-3">
@@ -349,28 +380,8 @@ export default function Pipeline() {
         </div>
       </div>
 
-      {filters.status === "open" && (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-          {view === "list" ? (
-            <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Quick filter by Stage">
-              <span className="shrink-0 text-xs font-medium text-muted-foreground">Stage</span>
-              <button type="button" onClick={() => onFilter("stage", "")} aria-pressed={!filters.stage}
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${!filters.stage
-                  ? "border-foreground/25 bg-secondary text-foreground hover:bg-secondary" : "border-border text-muted-foreground hover:bg-secondary"}`}>
-                All <span className="ml-1 tabular-nums">{filteredWithoutStage.length}</span>
-              </button>
-              {activeStages.map((stage) => {
-                const tone = stageFilterTones[stage.id] || "border-border bg-secondary text-foreground hover:bg-secondary/80";
-                return (
-                  <button type="button" key={stage.id} onClick={() => onFilter("stage", stage.id)}
-                    aria-pressed={filters.stage === stage.id}
-                    className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tone} ${filters.stage === stage.id ? "shadow-[inset_0_0_0_1px_rgba(57,65,75,0.32)]" : ""}`}>
-                    {stage.name} <span className="ml-1 tabular-nums">{stageCounts.get(stage.id) || 0}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : <span />}
+      {filters.status === "open" && stageReviewCount > 0 && (
+        <div className="mb-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
           {stageReviewCount > 0 && (
             <button type="button" onClick={() => navigate("/review-queue?tab=stage")}
               className="inline-flex min-h-8 shrink-0 items-center gap-1.5 text-xs font-medium text-foreground hover:text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -631,7 +642,7 @@ export default function Pipeline() {
         </div>
       )}
 
-      <OpportunityForm open={formOpen} onClose={() => setFormOpen(false)} />
+      <OpportunityForm open={formOpen} onClose={() => setFormOpen(false)} onSaved={onCreated} />
       <PipelineQuickView
         key={quickView?.id || "closed"}
         open={!!quickView && !!selectedPipeline}

@@ -14,7 +14,7 @@ const LOGO_URL = `${import.meta.env.BASE_URL}true-logo.svg?v=20261025`;
 const navFor = (role) => {
   const base = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-    { to: "/pipeline", label: "Pipeline", icon: KanbanSquare, view: "all" },
+    { to: "/pipeline", label: "Lead & Pipeline", icon: KanbanSquare, view: "all" },
     { to: "/pipeline?view=assigned-to-me", label: "With Me", icon: HandHelping, view: "assigned-to-me" },
   ];
   if (["sm", "management", "admin"].includes(role)) {
@@ -32,7 +32,7 @@ const navFor = (role) => {
 
 const sectionTitle = (pathname) => {
   if (pathname === "/") return "Dashboard";
-  if (pathname.startsWith("/pipeline")) return "Pipeline";
+  if (pathname.startsWith("/pipeline")) return "Lead & Pipeline";
   if (pathname.startsWith("/review-queue")) return "Review Queue";
   if (pathname.startsWith("/opportunity")) return "Pipeline";
   if (pathname.startsWith("/activity-log")) return "Activity Log";
