@@ -13,7 +13,7 @@
 // "not executed" and retry.
 // Public non-secret release marker: compare this exact value against the
 // deployed /exec health response before enabling the new frontend.
-var GEO_RELEASE_TAG_ = "geo-customer-lead-20261213-v2.2";
+var GEO_RELEASE_TAG_ = "geo-dashboard-targets-20261214-v1";
 function doGet(e) {
   // Never accept serialized API requests over GET: tokens in query strings leak
   // into browser history and intermediaries. The authenticated client uses POST.
@@ -1408,6 +1408,7 @@ SheetStore_.prototype.book_ = function (file) {
 // All configured runtime sheets must exist and retain their identity columns.
  // A missing workbook tab must never look like an empty Pipeline (zero records).
 var GEO_REQUIRED_RUNTIME_HEADERS_ = {
+  Monthly_Targets: ["target_id","target_month","target_type","target_scope","scope_id","ownership","target_value","assigned_by_role","created_by","created_at","previous_target_id"],
   Customer_Leads: ["lead_id","customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","owner_user_id","region_id","interest","created_by_user_id","created_at","updated_at","offers_json"],
   Snapshots: ["snapshot_id","snapshot_period","captured_at","opportunity_id","region_id","status"],
   Pipelines: ["opportunity_id","business_id","customer_name","region_id","owner_user_id","current_handler_user_id","stage_id","status","expected_close_month","updated_at","deleted_at","deleted_by_user_id","delete_reason"],
@@ -2163,4 +2164,17 @@ function prepareGeoCustomerLeads() {
     if(actual.join("|")!==headers.join("|"))throw Error("Customer_Leads header mismatch; no overwrite performed");
     return {ok:true,rows:Math.max(0,sheet.getLastRow()-1)};
   }finally{lock.releaseLock();}
+}
+
+function prepareGeoMonthlyTargets(){
+ var lock=LockService.getScriptLock();lock.waitLock(30000);
+ try{
+  var id=sheetIdFor_("B2B_GEO_Pipeline_DB.xlsx");if(!id)throw Error("Pipeline DB binding missing");
+  var book=SpreadsheetApp.openById(id);if(book.getName()!=="B2B_GEO_Pipeline_DB")throw Error("Unexpected DB workbook");
+  var headers=GEO_CONTRACT.columns.monthly_targets,sheet=book.getSheetByName("Monthly_Targets");
+  if(!sheet){sheet=book.insertSheet("Monthly_Targets");sheet.getRange(1,1,1,headers.length).setNumberFormat("@").setValues([headers]).setFontWeight("bold");sheet.setFrozenRows(1);SpreadsheetApp.flush();}
+  var actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
+  if(actual.join("|")!==headers.join("|"))throw Error("Monthly_Targets header mismatch; no overwrite");
+  return {ok:true,rows:Math.max(0,sheet.getLastRow()-1)};
+ }finally{lock.releaseLock();}
 }

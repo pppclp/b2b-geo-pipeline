@@ -7,6 +7,7 @@
 //   table(file, sheet) -> { headers: string[], rows: object[] }  (mutable)
 //   touch(file, sheet)  — mark the table as changed so the adapter saves it
 import { createLeadService } from "./leadService.js";
+import { createTargetService } from "./targetService.js";
 import { ENTITIES, toUi, toSheet, sheetCol, bool } from "./entities.js";
 import { normalizeSalesChannel } from "../src/lib/salesChannel.js";
 import { createOutputs } from "./outputs.js";
@@ -1991,6 +1992,7 @@ export function createCore({ contract, store, now, uuid }) {
   // ---- Router ----
   // req: { method, path: "entities/Opportunity/OPP-1", query: {}, body, userId, demoAs }
   const leads = createLeadService({store,rows,findUser,scopeFn,now,HttpError,activeSalesChannelOptions});
+  const targets=createTargetService({store,rows,findUser,now,uuid,HttpError});
   function handle(req) {
     const parts = String(req.path || "").split("/").filter(Boolean).map(decodeURIComponent);
     const method = req.method || "GET";
@@ -2050,9 +2052,14 @@ export function createCore({ contract, store, now, uuid }) {
     if (parts[0] === "session" && parts[1] === "me") {
       const r = actor.real;
       return { id: r.id, email: r.email, full_name: r.name, role: r.role,
-        api_contract_version: API_CONTRACT_VERSION, capabilities: [...REQUIRED_CAPABILITIES, UAT_EMAIL_ACTIVATION_CAPABILITY, "customer_lead_v2"] };
+        api_contract_version: API_CONTRACT_VERSION, capabilities: [...REQUIRED_CAPABILITIES, UAT_EMAIL_ACTIVATION_CAPABILITY, "customer_lead_v2", "monthly_targets_v1"] };
     }
 
+    if(parts[0]==="targets"&&parts.length===1){
+      if(method==="GET")return targets.list(actor,query);
+      if(method==="POST")return targets.save(actor,req.body||{});
+      throw new HttpError(405,"Unsupported target action");
+    }
     if (parts[0] === "leads") {
       if (method === "GET" && parts.length===1) return leads.list(actor,query);
       if (method === "POST" && parts.length===1) return leads.create(actor,req.body||{});

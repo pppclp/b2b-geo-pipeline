@@ -1,0 +1,5 @@
+# Dashboard targets (draft)
+- Lead defaults to the current created month if no created-month filter was chosen. The Pipeline cohort retains its existing created/expected close filters. Channel chart uses the actual recorded won_at; missing dates are excluded and reported, not fabricated.
+- Monthly targets are optional, with explicit exact month/type/scope records and separate personal and assigned ownership. No partial or inferred team target rollup. SM assignment for multi-region AE requires all that AE's region grants to fall within SM scope. Higher assigned role protects its target. Each update appends an immutable revision with actor and timestamp, including clearing. 
+- Use editor-only prepareGeoMonthlyTargets on existing DB before deploying this Apps Script release. No other sheet changes. Never run setup().
+- Draft: requires CI and live role/visual/performance UAT; no production changes yet.

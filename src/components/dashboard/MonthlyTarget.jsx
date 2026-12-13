@@ -1,0 +1,35 @@
+import React,{useEffect,useState} from "react";
+import {db} from "@/api/client";
+import {useAuth} from "@/lib/AuthContext";
+import {useData} from "@/lib/dataContext";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@/components/ui/dialog";
+import {currentMonthKey} from "@/lib/pipeline";
+const fmt=v=>Number(v).toLocaleString("th-TH",{maximumFractionDigits:2});
+export function useMonthlyTargets(month){
+ const {user}=useAuth(),{profile}=useData();
+ const enabled=!!user?.capabilities?.includes("monthly_targets_v1");
+ const key=JSON.stringify([user?.id,profile?.id,profile?.isDemo,month]);
+ const [state,setState]=useState({key:"",items:[],error:"",loading:true}),[revision,reload]=useState(0);
+ useEffect(()=>{let alive=true;if(!enabled||!month)return;setState({key,items:[],error:"",loading:true});db.targets.list({month}).then(r=>{if(!Array.isArray(r?.items))throw Error("Invalid target response");if(alive)setState({key,items:r.items,error:"",loading:false});}).catch(e=>{if(alive)setState({key,items:[],error:e.message||"โหลดเป้าหมายไม่ได้",loading:false});});return()=>{alive=false;};},[key,revision,enabled,month]);
+ return {enabled,...(state.key===key?state:{items:[],error:"",loading:!!month}),reload:()=>reload(v=>v+1)};
+}
+export function TargetProgress({items,month,type,scope,id,actual}){
+ const matches=items.filter(t=>t.target_month===month&&t.target_type===type&&t.target_scope===scope&&t.scope_id===id&&t.target_value!==""&&Number(t.target_value)>0);
+ return matches.length?<div className="space-y-2 mt-2">{matches.map(t=>{const pct=actual/Number(t.target_value)*100;return <div key={t.target_id} className="space-y-1"><div className="flex flex-wrap justify-between gap-1 text-xs"><span>{t.ownership==="personal"?"เป้าหมายส่วนตัว":"เป้าหมายที่กำหนด"} · {fmt(actual)} / {fmt(t.target_value)}</span><strong>{pct.toFixed(1)}% · {actual>=Number(t.target_value)?"ถึงเป้าหมาย":"เหลือ "+fmt(Number(t.target_value)-actual)}</strong></div><div className="h-1.5 rounded-full bg-secondary"><div className="h-full rounded-full bg-brand" style={{width:Math.max(0,Math.min(100,pct))+"%"}}/></div></div>;})}</div>:null;
+}
+export function TargetEditor({initialMonth,initialScope,initialId,type="lead",onSaved,adminLabel=false}){
+ const {profile,maps}=useData(),{user}=useAuth(),enabled=!!user?.capabilities?.includes("monthly_targets_v1"),role=profile?.app_role||"ae";
+ const regions=Object.values(maps.region||{}).filter(r=>r.active&&(role==="admin"||role==="management"||profile?.region_ids?.includes(r.id)));
+ const aes=Object.values(maps.member||{}).filter(a=>a.active&&a.app_role==="ae"&&(role!=="sm"||a.region_ids?.length&&a.region_ids.every(id=>profile?.region_ids?.includes(id))));
+ const [open,setOpen]=useState(false),[month,setMonth]=useState(initialMonth||currentMonthKey()),[scope,setScope]=useState("ae"),[id,setId]=useState(""),[kind,setKind]=useState(type),[ownership,setOwnership]=useState("assigned"),[value,setValue]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const data=useMonthlyTargets(open?month:"");
+ const previous=data.items.find(t=>t.target_type===kind&&t.target_scope===scope&&t.scope_id===id&&t.ownership===ownership);
+ useEffect(()=>{setValue(previous?.target_value==null?"":String(previous.target_value));},[previous?.target_id,scope,id,kind,month,ownership]);
+ const begin=()=>{const nextScope=role==="ae"?"ae":role==="sm"&&initialScope==="all"?"region":initialScope||(role==="sm"?"region":"all");setMonth(initialMonth||currentMonthKey());setKind(type);setScope(nextScope);setId(nextScope==="all"?"":role==="ae"?profile.id:initialId||(nextScope==="region"?regions[0]?.id||"":aes[0]?.id||""));setOwnership(role==="ae"?"personal":"assigned");setError("");setOpen(true);};
+ const save=async()=>{setBusy(true);setError("");try{await db.targets.save({target_month:month,target_type:kind,target_scope:scope,scope_id:id,ownership,target_value:value,expected_target_id:previous?.target_id||""});setOpen(false);onSaved?.();}catch(e){setError(e.message||"บันทึกไม่สำเร็จ");}finally{setBusy(false);}};
+ if(!enabled||profile?.isDemo)return null;
+ return <><Button type="button" size="sm" variant="outline" onClick={begin}>{adminLabel?"จัดการเป้าหมายรายเดือน":"กำหนดเป้าหมาย"}</Button><Dialog open={open} onOpenChange={v=>{if(!busy)setOpen(v);}}><DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>กำหนดเป้าหมายรายเดือน</DialogTitle><DialogDescription>ไม่บังคับ · เว้นว่างเพื่อล้างเป้าหมายที่เลือก</DialogDescription></DialogHeader><div className="space-y-3 text-sm"><label className="block">เดือน<Input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><label className="block">ประเภท<select className="block w-full rounded-md border p-2" value={kind} onChange={e=>setKind(e.target.value)}><option value="lead">จำนวนลูกค้าใหม่</option><option value="pipeline_net_rc">ยอด Won (Net RC บาท/เดือน)</option></select></label>{role!=="ae"&&<><label className="block">ระดับ<select className="block w-full rounded-md border p-2" value={scope} onChange={e=>{setScope(e.target.value);setId(e.target.value==="region"?regions[0]?.id||"":e.target.value==="ae"?aes[0]?.id||"":"");setOwnership("assigned");}}>{role!=="sm"&&<option value="all">ภาพรวมทุกภาค</option>}<option value="region">Region</option><option value="ae">AE</option></select></label>{scope!=="all"&&<select aria-label="เลือก Region หรือ AE" className="block w-full rounded-md border p-2" value={id} onChange={e=>setId(e.target.value)}><option value="">เลือก</option>{(scope==="region"?regions:aes).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>}{role==="admin"&&scope==="ae"&&<label className="block">เจ้าของเป้าหมาย<select className="block w-full rounded-md border p-2" value={ownership} onChange={e=>setOwnership(e.target.value)}><option value="assigned">Assigned</option><option value="personal">Personal</option></select></label>}</>}
+ <label className="block">เป้าหมาย<Input type="number" min="0" step={kind==="lead"?1:0.01} value={value} onChange={e=>setValue(e.target.value)} placeholder="ยังไม่ได้กำหนด"/></label>{data.loading&&<p>กำลังโหลดเป้าหมาย…</p>}{data.error&&<p role="alert" className="text-destructive">{data.error}</p>}{previous?.can_edit===false&&<p>เป้าหมายนี้กำหนดโดยผู้มีสิทธิ์ระดับสูงกว่า</p>}{error&&<p role="alert" className="text-destructive">{error}</p>}<Button type="button" className="w-full" disabled={busy||data.loading||!!data.error||previous?.can_edit===false||!month||(scope!=="all"&&!id)||(value!==""&&(!Number.isFinite(Number(value))||Number(value)<=0||(kind==="lead"&&!Number.isInteger(Number(value)))))} onClick={save}>{busy?"กำลังบันทึก…":"บันทึก"}</Button></div></DialogContent></Dialog></>;
+}
