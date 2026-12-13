@@ -441,8 +441,8 @@ export default function Import() {
   const reset = () => { setStep("upload"); setHeaders([]); setRows([]); setRowNumbers([]); setLayoutErrors([]); setImportProgress({ completed: 0, total: 0, imported: 0, existing: 0 }); setMapping({}); setResult(null); setDocumentId(""); setRcInterpretation("unknown"); setImportError(""); if (fileRef.current) fileRef.current.value = ""; };
 
   return (
-    <div className="p-5 md:p-7 max-w-[1000px] mx-auto">
-      <h1 className="text-2xl font-semibold tracking-tight mb-1">Import Opportunities</h1>
+    <div className="geo-page">
+      <h1 className="geo-page-title">Import Opportunities</h1>
       <p className="text-sm text-muted-foreground mb-6">Upload .xlsx or .csv, map columns, validate, then confirm. Up to 400 preview rows, committed in batches of at most 200. Legacy finance is preserved for reconciliation, not used to change Net RC.</p>
 
       <div className="flex items-center gap-2 mb-6 text-sm">

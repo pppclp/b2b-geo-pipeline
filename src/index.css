@@ -1,33 +1,15 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
-/* Exact 400/500/600 Thai weights for Pipeline-only bilingual typography. */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&display=swap');
-
-/*
- * Thai UI: LINE Seed Sans TH (SIL OFL 1.1), with a version-pinned webfont URL.
- * Typeface: https://seed.line.me/index_th.html
- * Font assets: https://github.com/lazywasabi/thai-web-fonts/tree/main/fonts/LINESeedSansTH
- * Inter remains first so English and Arabic numerals keep their original font.
- * Thai has native Regular/Bold; map 500 to Regular and 600+ to Bold without synthetic weights.
- * 103% glyph sizing improves small Thai labels without changing component font sizes/layout.
- */
+/* Approved Better Together fonts. The assets must be provisioned with web-distribution permission before release. */
 @font-face {
-  font-family: "LINE Seed Sans TH";
-  src: url("https://cdn.jsdelivr.net/gh/lazywasabi/thai-web-fonts@7/fonts/LINESeedSansTH/LINESeedSansTH-Regular.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400 500;
-  font-display: swap;
-  size-adjust: 103%;
-  unicode-range: U+0E00-0E7F, U+200B;
+  font-family: "Better Together"; src: url("/fonts/BetterTogether-Regular.otf") format("opentype");
+  font-style: normal; font-weight: 400; font-display: swap;
 }
-
 @font-face {
-  font-family: "LINE Seed Sans TH";
-  src: url("https://cdn.jsdelivr.net/gh/lazywasabi/thai-web-fonts@7/fonts/LINESeedSansTH/LINESeedSansTH-Bold.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 600 900;
-  font-display: swap;
-  size-adjust: 103%;
-  unicode-range: U+0E00-0E7F, U+200B;
+  font-family: "Better Together"; src: url("/fonts/BetterTogether-Medium.otf") format("opentype");
+  font-style: normal; font-weight: 500; font-display: swap;
+}
+@font-face {
+  font-family: "Better Together"; src: url("/fonts/BetterTogether-Bold.otf") format("opentype");
+  font-style: normal; font-weight: 700; font-display: swap;
 }
 @tailwind base;
 @tailwind components;
@@ -86,10 +68,10 @@
     --shadow-card: 0 1px 2px hsl(222 16% 14% / 0.05), 0 4px 12px hsl(222 16% 14% / 0.04);
     --shadow-lift: 0 4px 10px hsl(222 16% 14% / 0.06), 0 12px 28px hsl(222 16% 14% / 0.07);
 
-    --font-heading: "Inter", "LINE Seed Sans TH", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-body: "Inter", "LINE Seed Sans TH", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-display: "Inter", "LINE Seed Sans TH", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menaco, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-heading: "Better Together", sans-serif;
+    --font-body: "Better Together", sans-serif;
+    --font-display: "Better Together", sans-serif;
+    --font-mono: "Better Together", sans-serif;
 
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 222 16% 14%;
@@ -157,7 +139,8 @@
 
   body {
     @apply bg-shell text-foreground font-body antialiased;
-    font-optical-sizing: auto;
+    font-synthesis: none;
+    line-height: 1.55;
     font-kerning: normal;
   }
 }
@@ -169,13 +152,13 @@
   }
 
   .geo-page-header {
-    @apply flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between;
+    @apply flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between;
   }
 
   .geo-page-title {
     @apply m-0 font-semibold text-foreground;
     font-size: 22px;
-    line-height: 1.3;
+    line-height: 1.5;
     letter-spacing: -0.025em;
   }
 
@@ -199,19 +182,19 @@
   .geo-filter-label {
     @apply font-medium text-muted-foreground;
     font-size: 12px;
-    line-height: 18px;
+    line-height: 1.5;
   }
 
   .geo-metric-label {
     @apply font-medium text-muted-foreground;
     font-size: 13px;
-    line-height: 19px;
+    line-height: 1.5;
   }
 
   .geo-metric-value {
     @apply mt-2 font-semibold tabular-nums text-foreground;
     font-size: clamp(22px, 1.9vw, 26px);
-    line-height: 1.28;
+    line-height: 1.45;
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
@@ -229,8 +212,27 @@
   }
 }
 
-/* Pipeline-only: matched real Thai/Latin weights, no global app typography rewrite. */
+/* Same font family for the entire app. */
 .pipeline-typography {
-  font-family: "Inter", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body);
   font-synthesis: none;
 }
+
+/* Shared typography and alignment; leave intentional scroll containers intact. */
+@layer base {
+  html, body, button, input, select, textarea, option { font-family: var(--font-body); }
+  button, input, select, textarea { font-synthesis: none; }
+  svg text, .recharts-text, .recharts-default-tooltip, .recharts-legend-item-text {font-family:var(--font-body);}
+}
+.geo-page-header {align-items:flex-start;min-height:64px;}
+.geo-page-actions {align-items:flex-start;}
+.geo-page-title {font-weight:700;letter-spacing:0;}
+.geo-panel-title {font-size:16px;font-weight:500;line-height:1.5;}
+.geo-page .geo-metric-value {margin-top:2px;}
+.geo-page :is(button,[role="tab"],[role="combobox"]) {line-height:1.45;}
+.geo-page :is(th,td) {line-height:1.5;}
+.geo-page .recharts-wrapper {max-width:100%;}
+/* Map previously used semibold/light utilities onto native 400/500/700 faces. */
+.font-semibold {font-weight:700;}
+.font-extrabold,.font-black {font-weight:700;}
+.font-light,.font-extralight,.font-thin {font-weight:400;}

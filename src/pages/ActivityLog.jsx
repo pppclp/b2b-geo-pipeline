@@ -110,10 +110,10 @@ export default function ActivityLog() {
     finally{setExporting(false);}
   }
   if(!allowed)return <section className="p-6"><h1 className="text-xl font-semibold">Activity Log</h1><p role="alert" className="mt-2 text-sm text-muted-foreground">คุณไม่มีสิทธิ์เข้าถึง Activity Log</p></section>;
-  return <div className="mx-auto max-w-[1200px] p-4 sm:p-6 lg:p-7 space-y-5">
-    <div className="flex flex-wrap items-start justify-between gap-3">
+  return <div className="geo-page space-y-4">
+    <div className="geo-page-header">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Activity Log</h1>
+        <h1 className="geo-page-title">Activity Log</h1>
         <p className="mt-1 text-sm text-muted-foreground">ประวัติการดำเนินงานของทีม · {isSm?"กิจกรรม AE ในภาคที่รับผิดชอบ":profile?.app_role==="management"?"กิจกรรม AE และ SM ทุกภาค":"กิจกรรมตามสิทธิ์ Admin"}</p>
       </div>
       <Button variant="outline" size="sm" onClick={exportCsv} disabled={exporting||loading||!data.total||data.total>2000}>
