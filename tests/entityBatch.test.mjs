@@ -122,3 +122,5 @@ test("Part 3: no startup task cache, stale fallback or identity-based shortcut i
   assert.deepEqual(second.salesChannelOptions,[{value:"AE Self",label:"AE Self"}]);
   assert.deepEqual(second.ccpCheckOptions,[{value:"enterprise_base",label:"มีใน CCP+"}]);
 });
+
+ test("Lead startup read shares the batch and does not block Pipeline if Lead schema fails",async()=>{const base=[{status:200,body:[]},{status:200,body:{items:[]}},{status:200,body:{options:[{value:"Direct",label:"Direct"}]}},{status:200,body:{options:[{value:"ok",label:"OK"}]}}];let calls=0;const result=await fetchStartupData(["Opportunity"],async req=>{calls++;assert.equal(req.at(-1).path,"leads");return [...base,{status:200,body:{items:[]}}];},{includeLeads:true});assert.equal(calls,1);assert.deepEqual(result.leadSeed,[]);const fail=await fetchStartupData(["Opportunity"],async()=>[...base,{status:503,body:{code:"REQUIRED_SHEET_MISSING"}}],{includeLeads:true});assert.equal(fail.leadSeed,null);assert.deepEqual(fail.records,[[]]);});

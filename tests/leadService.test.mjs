@@ -17,3 +17,5 @@ test("indexed Lead links respect visibility and retain deleted link protection",
 
  test("Empty initialized Lead table returns zero records, not an error",()=>{const {svc,actor,t}=setup();assert.equal(t.rows.length,0);assert.deepEqual(svc.list(actor),{items:[]});});
  test("Missing Lead schema must not masquerade as zero customers",()=>{const {svc,actor,t}=setup();t.headers=[];assert.throws(()=>svc.list(actor),e=>e.status===503);});
+
+ test("Empty or out-of-scope leads avoid scanning commercial opportunities",()=>{let reads=0;class HttpError extends Error{};const svc=createLeadService({store:{table:()=>({headers:LEAD_HEADERS,rows:[]})},rows:()=>{reads++;throw Error("unnecessary read")},scopeFn:()=>()=>true,HttpError});assert.deepEqual(svc.list({id:"AE1",role:"ae"}),{items:[]});assert.equal(reads,0);});

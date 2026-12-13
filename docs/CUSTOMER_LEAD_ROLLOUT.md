@@ -20,3 +20,5 @@ Shared header actions, fixed-height chips, Lead counts and current-view export. 
 
 ## Direct conversion UI
 Each unlinked Product in Lead detail has its own Create Pipeline action. No checkbox, batch queue or separate Save Changes prerequisite. When the user chooses conversion, the selected offer is saved as Interested if necessary and other valid draft edits are saved in the same existing Lead update before the Pipeline form opens. The inline note makes that status change explicit; canceling the Pipeline form does not undo the already saved Lead edit. Existing linked offers instead show View Pipeline when authorized. Existing V2.2 Apps Script enforces Stage 1, permissions, idempotent links and Interested status; no backend or schema change.
+
+Performance pass: initial data excludes reporting archive (loaded on Admin Snapshot/Export tabs). Lead count can share the authenticated startup batch, with an independent failure path and no persistent browser cache. Lead writes invalidate the startup seed; permission and transaction locks remain unchanged. Empty scoped Lead lists skip opportunity indexing. Live latency must be measured after deployment.
