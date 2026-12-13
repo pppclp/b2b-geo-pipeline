@@ -146,7 +146,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
   if (!regionId || !regionOptions.some(r => r.id === regionId)) errors.region_id = "Select an authorized Region";
   if (!selectedOwner) errors.owner_id = "Select an AE";
   if (selectedOwner && regionId && !ownerHasRegion) errors.owner_id = "Selected AE is not authorized for this Region";
-  if(isLead)for(const key of ["customer_type","sales_channel","product_category_id","quantity","price_per_sub","oc","expected_close_month"])delete errors[key];
+  if(isLead)for(const key of ["product_category_id","quantity","price_per_sub","oc","expected_close_month"])delete errors[key];
   const hasErrors = Object.keys(errors).length > 0 || (isLead?!validOffers(offers):netRc === null) || (!!initialLead&&!initialOffer);
 
   const dirty = Object.keys(EMPTY).some((key) =>
@@ -165,7 +165,7 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
     setSaveError("");
     try {
       if(isLead){
-        const saved=await db.leads.create({...Object.fromEntries(["customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","region_id"].map(k=>[k,form[k]])),lead_id:"LD-"+clientRequestId,owner_user_id:selectedOwner.id,offers});
+        const saved=await db.leads.create({...Object.fromEntries(["customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","region_id"].map(k=>[k,form[k]])),lead_id:"LD-"+clientRequestId,owner_user_id:selectedOwner.id,partner_name:["Premium Partner","Retail Partner"].includes(form.sales_channel)?form.partner_name.trim():"",offers});
         onSaved?.(saved);onClose();return;
       }
       const payload = {
@@ -274,13 +274,13 @@ export default function CreatePipelineModal({ open, onClose, onSaved, initialLea
                 <Field label="รหัสธุรกิจ (Business ID)" error={submitted && errors.business_id}>
                   <Input readOnly={!!initialLead} type="text" inputMode="numeric" maxLength={40} value={form.business_id} onChange={(e) => set("business_id", e.target.value.replace(/\D/g, ""))} placeholder="ไม่บังคับกรอก (ไม่เกิน 40 หลัก)" aria-invalid={submitted && !!errors.business_id} />
                 </Field>
-                <Field label="ประเภทลูกค้า" required={!isLead} error={submitted && errors.customer_type}>
+                <Field label="ประเภทลูกค้า" required error={submitted && errors.customer_type}>
                   <Select value={form.customer_type} onValueChange={(v) => set("customer_type", v)}>
                     <SelectTrigger aria-label="ประเภทลูกค้า"><SelectValue placeholder="Select customer type" /></SelectTrigger>
                     <SelectContent>{CUSTOMER_TYPES.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
                   </Select>
                 </Field>
-                <Field label="ช่องทางการขาย" required={!isLead}>
+                <Field label="ช่องทางการขาย" required error={submitted && errors.sales_channel}>
                   <Select value={form.sales_channel || ""} onValueChange={(v) => set("sales_channel", v)}>
                     <SelectTrigger aria-label="ช่องทางการขาย"><SelectValue placeholder="เลือกช่องทางการขาย" /></SelectTrigger>
                     <SelectContent>{salesChannelOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>

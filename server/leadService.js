@@ -1,4 +1,5 @@
 // Customer-only Lead with product offerings; no commercial amounts until Pipeline creation.
+import {normalizeCustomerType} from "../src/lib/pipelineValidation.js";
 export const LEAD_HEADERS=["lead_id","customer_name","business_id","customer_type","sales_channel","partner_name","contact_name","contact_phone","customer_location_text","remark","owner_user_id","region_id","interest","created_by_user_id","created_at","updated_at","offers_json"];
 const DB="B2B_GEO_Pipeline_DB.xlsx", TAB="Customer_Leads";
 const str=v=>String(v??"").trim();
@@ -8,7 +9,6 @@ const linkPattern=new RegExp("^LEAD-(LD-"+uuidPattern+")-("+uuidPattern+")$","i"
 export const leadFromRequest=id=>str(id).match(linkPattern)?.[1]||"";
 const norm=v=>str(v).normalize("NFKC").toLowerCase().replace(/[\s.,()\-]/g,"");
 const interests=["follow_up","interested","not_interested"];
-const types=["Government","Enterprise","Industrial","SME","Education","Telco","Other"];
 const matchesCustomer=(a,b)=>{const x=str(a.business_id),y=str(b.business_id);return x&&y?x===y:!!norm(a.customer_name)&&norm(a.customer_name)===norm(b.customer_name);};
 const active=r=>!str(r.active)||/^(yes|true|1)$/i.test(str(r.active));
 const monthOf=v=>{const ms=Date.parse(v);return Number.isFinite(ms)?new Date(ms+25200000).toISOString().slice(0,7):"";};
@@ -70,10 +70,10 @@ export function createLeadService({store,rows,findUser,scopeFn,now,HttpError,act
    const owner=str(input.owner_user_id),region=str(input.region_id),member=findUser(owner);
    if(!member||member.role!=="ae"||!member.region_ids.includes(region)||!rows("regions").some(r=>r.region_id===region&&active(r)))fail(400,"Select an authorized Region and AE");
    const stamp=now();
-   const l={lead_id:id,customer_name:text(input.customer_name,200,"Customer name",true),business_id:text(input.business_id,40,"Business ID"),customer_type:text(input.customer_type,50,"Customer type"),sales_channel:text(input.sales_channel,80,"Sales channel"),partner_name:text(input.partner_name,200,"Partner"),contact_name:text(input.contact_name,120,"Contact"),contact_phone:text(input.contact_phone,40,"Phone"),customer_location_text:text(input.customer_location_text,200,"Province"),remark:text(input.remark,500,"Remark"),owner_user_id:owner,region_id:region,interest:"",created_by_user_id:a.real.id,created_at:stamp,updated_at:stamp,offers_json:cleanOffers(input.offers)};
+   const l={lead_id:id,customer_name:text(input.customer_name,200,"Customer name",true),business_id:text(input.business_id,40,"Business ID"),customer_type:normalizeCustomerType(text(input.customer_type,50,"Customer type",true)),sales_channel:text(input.sales_channel,80,"Sales channel",true),partner_name:["Premium Partner","Retail Partner"].includes(str(input.sales_channel))?text(input.partner_name,200,"Partner"):"",contact_name:text(input.contact_name,120,"Contact"),contact_phone:text(input.contact_phone,40,"Phone"),customer_location_text:text(input.customer_location_text,200,"Province"),remark:text(input.remark,500,"Remark"),owner_user_id:owner,region_id:region,interest:"",created_by_user_id:a.real.id,created_at:stamp,updated_at:stamp,offers_json:cleanOffers(input.offers)};
    if(l.business_id&&!/^\d+$/.test(l.business_id))fail(400,"Business ID must contain digits only");
-   if(l.customer_type&&!types.includes(l.customer_type))fail(400,"Select valid customer type");
-   if(l.sales_channel&&!activeSalesChannelOptions().some(x=>x.value===l.sales_channel))fail(400,"Select an active Sales Channel");
+   if(!l.customer_type)fail(400,"Select a valid Customer Type");
+   if(!activeSalesChannelOptions().some(x=>x.value===l.sales_channel))fail(400,"Select an active Sales Channel");
    if(!canSee(a,l))fail(403,"Lead outside scope");
    const t=table(),ps=rows("opportunities"),prior=t.rows.find(r=>r.lead_id===id);
    if(prior){if(!canSee(a,prior)||prior.created_by_user_id!==a.real.id||LEAD_HEADERS.filter(h=>!["created_at","updated_at"].includes(h)).some(h=>str(prior[h])!==str(l[h])))fail(409,"Lead request ID already used");return project(a,prior,ps);}
