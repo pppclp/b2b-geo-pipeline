@@ -25,15 +25,15 @@ test("Management Action Queue preserves With Me and Region after Support retirem
   assert.ok(!s.includes('["support", "Needs Support"]'));
   assert.ok(s.includes('const assigned = withMePipelines(cohort, profile?.id, {'));
   assert.ok(s.includes('["with", "With Me"]'), "The With Me quick-view tab remains in English");
-  assert.ok(s.includes('title="Pipeline ที่ส่งให้ฉัน"'), "KPI uses the canonical Pipeline noun");
+  assert.ok(s.includes('label:"With Me",v:assigned.length'), "Compact work queue retains assigned count");
   assert.ok(s.includes('regionColumn={isManagement}'));
   assert.ok(s.includes('{regionColumn && <th className="py-1.5 pr-2 text-left font-medium">Region</th>}'));
-  assert.ok(s.includes('className="h-[52px] border-b border-border last:border-0"'));
+  assert.ok(s.includes('className="border-b border-border last:border-0"'));
   assert.ok(s.includes('flex min-w-0 flex-col justify-center gap-0.5'));
   assert.ok(s.includes('selectedTab === "with" ? "handler_since"'));
   assert.ok(s.includes('const withMeQuery = isManagement ? { with_me: "1" } : { handler: profile?.id };'));
   assert.ok(s.includes('...(selectedTab === "with" ? withMeQuery : {}),'));
-  assert.ok(s.includes('onClick={() => toPipeline({ status: "open", ...withMeQuery })}'));
+  assert.ok(s.includes('action:()=>toPipeline({status:"open",...withMeQuery})'));
 });
 
 test("Dashboard KPI copy is concise, English controls are retained, and queue empty states describe the selected view", () => {

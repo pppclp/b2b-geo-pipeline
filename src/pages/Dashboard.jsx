@@ -213,8 +213,7 @@ export default function Dashboard() {
         }
       />
       {showRegions && <RegionQuickFilter regions={regions} value={region} onChange={setRegionFilter} />}
-      <Panel title="ผลการหาลูกค้าใหม่" meta={leadMonth}>
-        <div className="flex justify-end mb-2"><TargetEditor initialMonth={leadMonth} initialScope={targetScope} initialId={targetId} onSaved={refreshTargets}/></div>
+      <Panel title="ผลการหาลูกค้าใหม่" meta={leadMonth} action={<TargetEditor initialMonth={leadMonth} initialScope={targetScope} initialId={targetId} onSaved={refreshTargets}/>}>
         {!leadData.enabled?<p className="text-sm text-muted-foreground">Lead ยังไม่พร้อมใช้งาน</p>:leadData.loading?<p role="status" className="text-sm text-muted-foreground">กำลังโหลด Lead…</p>:leadData.error?<p role="alert" className="text-sm text-destructive">{leadData.error}</p>:<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Metric title="ลูกค้าใหม่" value={lm.count.toLocaleString()} note="" onClick={()=>leadLink()}/>
           <Metric title="สร้าง Pipeline แล้ว" value={lm.converted.toLocaleString()} note="ลูกค้าไม่ซ้ำ"/>
@@ -285,12 +284,12 @@ export default function Dashboard() {
   );
 }
 
-function Panel({ title, meta, children }) {
+function Panel({ title, meta, action, children }) {
   return (
     <section className="rounded-xl border border-border bg-card p-4 shadow-soft min-w-0">
       <div className="flex justify-between items-center gap-3 mb-4">
         <h2 className="geo-panel-title">{title}</h2>
-        {meta && <span className="text-[10px] text-muted-foreground shrink-0">{meta}</span>}
+        <div className="flex flex-wrap items-center justify-end gap-2">{meta && <span className="text-xs text-muted-foreground shrink-0">{meta}</span>}{action}</div>
       </div>
       {children}
     </section>
@@ -408,7 +407,7 @@ function EmptyRow({ message = "ไม่มี Pipeline ในรายการ
 function PerformanceRows({regions,members,region,leads,sales,activeStages,leadReady,targets,month,onRegion,onOwner}){
  const byRegion=!region&&regions.length>1;
  const groups=byRegion?regions:members.filter(m=>m.active&&m.app_role==="ae"&&(region?m.region_ids?.includes(region):regions.some(r=>m.region_ids?.includes(r.id))));
- const rows=groups.map(g=>{const p=sales.filter(o=>byRegion?o.region_id===g.id:o.owner_id===g.id),l=leads.filter(o=>byRegion?o.region_id===g.id:o.owner_user_id===g.id),open=p.filter(o=>o.status==="open");const target=targets.find(t=>t.target_month===month&&t.target_type==="lead"&&t.ownership==="assigned"&&t.target_scope===(byRegion?"region":"ae")&&t.scope_id===g.id&&Number(t.target_value)>0)?.target_value;return {g,l:l.length,target,open:open.length,won:p.filter(o=>o.status==="won").length,lost:p.filter(o=>o.status==="lost").length,stage:activeStages.map(s=>open.filter(o=>o.stage_id===s.id).length),v:sumValue(open)};}).sort((a,b)=>b.v-a.v);
+ const rows=groups.map(g=>{const p=sales.filter(o=>byRegion?o.region_id===g.id:o.owner_id===g.id),l=leads.filter(o=>byRegion?o.region_id===g.id:o.owner_user_id===g.id),open=p.filter(o=>o.status==="open");const target=(!byRegion&&region&&g.region_ids?.some(id=>id!==region))?undefined:targets.find(t=>t.target_month===month&&t.target_type==="lead"&&t.ownership==="assigned"&&t.target_scope===(byRegion?"region":"ae")&&t.scope_id===g.id&&Number(t.target_value)>0)?.target_value;return {g,l:l.length,target,open:open.length,won:p.filter(o=>o.status==="won").length,lost:p.filter(o=>o.status==="lost").length,stage:activeStages.map(s=>open.filter(o=>o.stage_id===s.id).length),v:sumValue(open)};}).sort((a,b)=>b.v-a.v);
  return <div className="overflow-x-auto"><table className="w-full min-w-[660px] text-sm"><thead><tr className="text-xs text-muted-foreground border-b"><th className="text-left py-2">{byRegion?"Region":"AE Owner"}</th><th className="text-right">Lead</th>{activeStages.map(s=><th key={s.id} className="text-right">{s.name}</th>)}<th className="text-right">Open</th><th className="text-right">Won</th><th className="text-right">Lost</th><th className="text-right">Net RC</th></tr></thead><tbody>{rows.map(r=><tr key={r.g.id} className="border-b last:border-0"><td className="py-2 pr-3"><button type="button" className="text-left hover:underline" onClick={()=>byRegion?onRegion(r.g.id):onOwner(r.g.id)}>{r.g.name}</button></td><td className="text-right tabular-nums">{leadReady?r.l:"—"}{leadReady&&r.target?(" / "+r.target+" · "+(r.l/r.target*100).toFixed(0)+"%"):""}</td>{r.stage.map((n,i)=><td key={i} className="text-right tabular-nums">{n}</td>)}<td className="text-right">{r.open}</td><td className="text-right">{r.won}</td><td className="text-right">{r.lost}</td><td className="text-right tabular-nums whitespace-nowrap">{formatTHB(r.v)}</td></tr>)}</tbody></table></div>;
 }
 function ForecastRows({rows,maps,activeStages,onOpen}){

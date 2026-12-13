@@ -46,12 +46,4 @@ test("Visual hierarchy remains intentional without changing access or calculatio
   assert.match(pipeline, /aria-label="Pipeline records table"/);
 });
 
-test("Thai and Latin display use separate deliberate font faces", () => {
-  const css = read("src/index.css");
-  assert.match(css, /Inter:wght@100\.\.900/);
-  assert.match(css, /font-family: "LINE Seed Sans TH"/);
-  assert.match(css, /unicode-range: U\+0E00-0E7F/);
-  assert.match(css, /--font-heading: "Inter", "LINE Seed Sans TH"/);
-  assert.match(css, /--font-body: "Inter", "LINE Seed Sans TH"/);
-  assert.match(css, /--font-display: "Inter", "LINE Seed Sans TH"/);
-});
+test("Thai and Latin share the approved family and use safe line height",()=>{const css=read("src/index.css");assert.match(css,/--font-body: "Better Together"/);assert.match(css,/line-height: 1\.5/);assert.match(css,/align-items:flex-start/);assert.match(css,/font-synthesis: none/);});
