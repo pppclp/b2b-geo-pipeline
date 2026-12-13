@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {leadMetrics,salesChannelSeries} from "../src/lib/salesDashboard.js";
+test("Lead count is per customer, not product",()=>assert.deepEqual(leadMetrics([{converted:true,offers:[{interest:"follow_up"},{interest:"follow_up"}]},{converted:false,offers:[]}]),{count:2,converted:1,followUp:1}));
+test("Channel trend uses actual Won date, not expected close",()=>{const a=salesChannelSeries([{status:"won",won_at:"2026-11-30T18:00:00Z",sales_channel:"X",pipeline_value:123},{status:"won",expected_close_month:"2026-12",pipeline_value:999}],"2026-12",[]);assert.equal(a.rows.at(-1).total,123);assert.equal(a.undated,1);});

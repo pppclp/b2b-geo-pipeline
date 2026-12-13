@@ -50,8 +50,8 @@ export default function Pipeline() {
   const [params, setParams] = useSearchParams();
   const leadView=params.get("stage")==="lead";
   const [leadRevision,setLeadRevision]=useState(0);
-  const [leadMonth,setLeadMonth]=useState("");
-  const [leadInterest,setLeadInterest]=useState("all");
+  const [leadMonth,setLeadMonth]=useState(params.get("lead_month")||"");
+  const [leadInterest,setLeadInterest]=useState(params.get("lead_interest")||"all");
   const leadData=useLeads("","",leadRevision);
   const leadReady=leadData.enabled;
   const refreshLeads=()=>setLeadRevision(n=>n+1);
@@ -68,6 +68,8 @@ export default function Pipeline() {
   const leadCount=leadReady&&!leadData.loading&&!leadData.error?filteredLeads.length:null;
 
   useEffect(() => {
+    if(params.get("lead_month")!==null)setLeadMonth(params.get("lead_month")||"");
+    if(params.get("lead_interest")!==null)setLeadInterest(params.get("lead_interest")||"all");
     const f = { status: "open" };
     if (params.get("view") === "assigned-to-me" || params.get("assigned") === "me") {
       if (profile?.app_role === "management") f.with_me = "1";
