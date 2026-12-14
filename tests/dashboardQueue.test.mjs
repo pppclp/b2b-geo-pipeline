@@ -39,7 +39,7 @@ test("Management Action Queue preserves With Me and Region after Support retirem
 test("Dashboard KPI copy is concise, English controls are retained, and queue empty states describe the selected view", () => {
   const dashboard = source("src/pages/Dashboard.jsx");
   const layout = source("src/components/AppLayout.jsx");
-  assert.ok(dashboard.includes('function Metric({ title, value, note, onClick })'));
+  assert.ok(dashboard.includes('function Metric({ title, value, note, onClick, tone })'));
   assert.ok(!dashboard.includes('subtitle="Total Pipeline Value"'));
   assert.ok(!dashboard.includes('subtitle="Open Pipeline Value"'));
   assert.ok(!dashboard.includes('subtitle="With Me"'));
@@ -134,6 +134,8 @@ test("Create Pipeline permits a blank Business ID, but validates an entered ID",
   assert.ok(validation.includes('if (!id) return ""'));
 });
 
-test("Dashboard separates lead and pipeline KPIs, keeps stage and breakdown",()=>{const d=source("src/pages/Dashboard.jsx");for(const label of ["ผลการหาลูกค้าใหม่","ภาพรวม Pipeline","มูลค่า Pipeline ตาม Stage","งานที่ต้องติดตาม","มูลค่า Pipeline ตามผลิตภัณฑ์","ForecastRows"])assert.ok(d.includes(label));assert.match(d,/slice\(0, 5\)/);});
+test("Dashboard separates lead and pipeline KPIs, keeps stage and breakdown",()=>{const d=source("src/pages/Dashboard.jsx");for(const label of ["ภาพรวม Lead","ภาพรวม Pipeline","มูลค่า Pipeline ตาม Stage","งานที่ต้องติดตาม","มูลค่า Pipeline ตามผลิตภัณฑ์","ForecastRows"])assert.ok(d.includes(label));assert.match(d,/slice\(0, 5\)/);});
 
-test("Dashboard shows all performance sections before work queue and separates table groups",()=>{const d=source("src/pages/Dashboard.jsx");const work=d.indexOf('<Panel title="งานที่ต้องติดตาม">');assert.ok(work>0);for(const label of ['<Panel title="ผลการหาลูกค้าใหม่"','<Panel title="ภาพรวม Pipeline"','<Panel title="มูลค่า Pipeline ตาม Stage"','<SalesChannelChart opportunities=','<PerformanceRows regions=','<Panel title="ประมาณการยอดขาย"'])assert.ok(d.indexOf(label)>=0&&d.indexOf(label)<work,label);assert.ok(d.indexOf('<Panel title="Pipeline ที่ต้องดำเนินการ"')>work);assert.ok(d.includes('scope="colgroup">Lead</th>'));assert.ok(d.includes('scope="colgroup">Pipeline</th>'));assert.ok(d.includes('Open Net RC'));});
+test("Dashboard shows all performance sections before work queue and separates table groups",()=>{const d=source("src/pages/Dashboard.jsx");const work=d.indexOf('<Panel title="งานที่ต้องติดตาม">');assert.ok(work>0);for(const label of ['<Panel compact title="ภาพรวม Lead"','<Panel compact title="ภาพรวม Pipeline"','<Panel title="มูลค่า Pipeline ตาม Stage"','<SalesChannelChart opportunities=','<PerformanceRows regions=','<Panel title="ประมาณการยอดขาย"'])assert.ok(d.indexOf(label)>=0&&d.indexOf(label)<work,label);assert.ok(d.indexOf('<Panel title="Pipeline ที่ต้องดำเนินการ"')>work);assert.ok(d.includes('scope="colgroup">Lead</th>'));assert.ok(d.includes('scope="colgroup">Pipeline</th>'));assert.ok(d.includes('Open Net RC'));});
+
+test("Compact overview keeps scoped monthly targets and distinct conversion metrics",()=>{const d=source("src/pages/Dashboard.jsx"),css=source("src/index.css");assert.ok(d.includes('t.target_month===leadMonth&&t.target_type==="lead"&&t.target_scope===targetScope&&t.scope_id===targetId'));assert.ok(d.includes('title="Lead Achievement"'));assert.ok(d.includes('title="Converted Leads"'));assert.ok(d.includes('title="Conversion Rate"'));assert.ok(d.includes('actual/target*100'));assert.ok(d.includes('lm.converted/lm.count*100'));assert.ok(css.includes('.dashboard-overview-metrics .dashboard-metric + .dashboard-metric'));assert.ok(css.includes('.dashboard-overview-metrics .geo-metric-value { font-size: 21px'));});
