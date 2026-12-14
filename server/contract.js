@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import YAML from "yaml";
 import { LEAD_HEADERS } from "./leadService.js";
+import { TARGET_HEADERS } from "./targetService.js";
 
 const COMPUTED = new Set(["weighted_pipeline_value", "stage_aging_days", "handler_aging_days", "working_with_aging_days"]);
 
@@ -43,6 +44,7 @@ export function buildContract(yamlText) {
   if (doc.monthly_snapshots?.fields) columns.monthly_snapshots = Object.keys(doc.monthly_snapshots.fields);
   // App-managed Phase 4 sheets: explicit stable column order for migrations.
   columns.customer_leads = [...LEAD_HEADERS];
+  columns.monthly_targets = [...TARGET_HEADERS];
   columns.handoff_notifications = [
     "notification_id","recipient_user_id","opportunity_id","actor_user_id",
     "type","created_at","read_at"

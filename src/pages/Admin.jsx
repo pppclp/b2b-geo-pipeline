@@ -13,6 +13,8 @@ import SheetEditor from "@/components/SheetEditor";
 import { db } from "@/api/client";
 import { downloadPipelineExcel } from "@/lib/pipelineExport";
 import { safeCsvTable } from "@/lib/safeCsv";
+import {TargetEditor} from "@/components/dashboard/MonthlyTarget";
+import PageHeader from "@/components/PageHeader";
 
 export default function Admin() {
   const { profile } = useData();
@@ -25,9 +27,8 @@ export default function Admin() {
     );
   }
   return (
-    <div className="p-5 md:p-7 max-w-[1200px] mx-auto">
-      <h1 className="text-2xl font-semibold tracking-tight mb-1">Admin · Master Data</h1>
-      <p className="text-sm text-muted-foreground mb-5">Configure reference data used across the pipeline.</p>
+    <div className="geo-page">
+      <PageHeader title="Admin · Master Data" description="จัดการข้อมูลอ้างอิงและสิทธิ์" actions={<TargetEditor adminLabel initialScope="all"/>} className="mb-4"/>
       <Tabs defaultValue="sheets">
         <TabsList className="flex flex-wrap h-auto bg-secondary rounded-xl p-1 mb-5">
           <TabsTrigger value="sheets">Source Sheets</TabsTrigger>

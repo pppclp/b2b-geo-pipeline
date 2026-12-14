@@ -50,8 +50,8 @@ export default function Pipeline() {
   const [params, setParams] = useSearchParams();
   const leadView=params.get("stage")==="lead";
   const [leadRevision,setLeadRevision]=useState(0);
-  const [leadMonth,setLeadMonth]=useState("");
-  const [leadInterest,setLeadInterest]=useState("all");
+  const [leadMonth,setLeadMonth]=useState(params.get("lead_month")||"");
+  const [leadInterest,setLeadInterest]=useState(params.get("lead_interest")||"all");
   const leadData=useLeads("","",leadRevision);
   const leadReady=leadData.enabled;
   const refreshLeads=()=>setLeadRevision(n=>n+1);
@@ -68,6 +68,8 @@ export default function Pipeline() {
   const leadCount=leadReady&&!leadData.loading&&!leadData.error?filteredLeads.length:null;
 
   useEffect(() => {
+    if(params.get("lead_month")!==null)setLeadMonth(params.get("lead_month")||"");
+    if(params.get("lead_interest")!==null)setLeadInterest(params.get("lead_interest")||"all");
     const f = { status: "open" };
     if (params.get("view") === "assigned-to-me" || params.get("assigned") === "me") {
       if (profile?.app_role === "management") f.with_me = "1";
@@ -279,9 +281,9 @@ export default function Pipeline() {
   };
   const showStageBar=true;
   const stageBar=showStageBar&&<div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 overflow-visible py-1" role="group" aria-label="Quick filter by Stage">
-    {<><button type="button" onClick={()=>chooseStage("lead")} aria-pressed={leadView} className={"inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid px-3 text-xs leading-none font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(leadView?"border-amber-700 bg-amber-100 text-amber-900 shadow-[inset_0_0_0_1px_#b45309]":"border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100")}>Lead <span className="ml-1 tabular-nums" title={leadCount===null?"Lead count unavailable":undefined}>{leadCount===null?"—":leadCount}</span></button><span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border"/></>}
-    <button type="button" onClick={()=>chooseStage("")} aria-pressed={!leadView&&!filters.stage&&filters.status==="open"} className={"inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid px-3 text-xs leading-none font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(!leadView&&!filters.stage&&filters.status==="open"?"border-foreground/50 bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(57,65,75,0.32)]":"border-border text-muted-foreground hover:bg-secondary")}>All Pipelines{filters.status==="open"&&<span className="ml-1 tabular-nums">{filteredWithoutStage.length}</span>}</button>
-    {activeStages.map(stage=><button type="button" key={stage.id} onClick={()=>chooseStage(stage.id)} aria-pressed={!leadView&&filters.stage===stage.id&&filters.status==="open"} className={"inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid px-3 text-xs leading-none font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(stageFilterTones[stage.id]||"border-border bg-secondary text-foreground")+(!leadView&&filters.stage===stage.id&&filters.status==="open"?" shadow-[inset_0_0_0_1px_currentColor]":"")}>{stage.name}{filters.status==="open"&&<span className="ml-1 tabular-nums">{stageCounts.get(stage.id)||0}</span>}</button>)}
+    {<><button type="button" onClick={()=>chooseStage("lead")} aria-pressed={leadView} className={"inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid px-3 text-xs leading-normal font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(leadView?"border-amber-700 bg-amber-100 text-amber-900 shadow-[inset_0_0_0_1px_#b45309]":"border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100")}>Lead <span className="ml-1 tabular-nums" title={leadCount===null?"Lead count unavailable":undefined}>{leadCount===null?"—":leadCount}</span></button><span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border"/></>}
+    <button type="button" onClick={()=>chooseStage("")} aria-pressed={!leadView&&!filters.stage&&filters.status==="open"} className={"inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid px-3 text-xs leading-normal font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(!leadView&&!filters.stage&&filters.status==="open"?"border-foreground/50 bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(57,65,75,0.32)]":"border-border text-muted-foreground hover:bg-secondary")}>All Pipelines{filters.status==="open"&&<span className="ml-1 tabular-nums">{filteredWithoutStage.length}</span>}</button>
+    {activeStages.map(stage=><button type="button" key={stage.id} onClick={()=>chooseStage(stage.id)} aria-pressed={!leadView&&filters.stage===stage.id&&filters.status==="open"} className={"inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid px-3 text-xs leading-normal font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring "+(stageFilterTones[stage.id]||"border-border bg-secondary text-foreground")+(!leadView&&filters.stage===stage.id&&filters.status==="open"?" shadow-[inset_0_0_0_1px_currentColor]":"")}>{stage.name}{filters.status==="open"&&<span className="ml-1 tabular-nums">{stageCounts.get(stage.id)||0}</span>}</button>)}
   </div>;
   const onCreated=saved=>{
     if(saved?.lead_id){setLeadRevision(n=>n+1);if(!leadView)chooseStage("lead");}

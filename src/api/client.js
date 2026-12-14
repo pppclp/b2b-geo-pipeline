@@ -150,6 +150,7 @@ export const db = {
       }),
   },
   access: () => request("GET", "/access"),
+  targets: {list:(query={})=>request("GET","/targets",{query}),save:body=>request("POST","/targets",{body})},
   leads: {
     list: (query={})=>request("GET","/leads",{query}),
     create: (body)=>request("POST","/leads",{body}),

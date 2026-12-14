@@ -10,7 +10,10 @@ import MonthPicker from "@/components/MonthPicker";
 import RegionQuickFilter from "@/components/dashboard/RegionQuickFilter";
 import { isVisibleWorkspaceRegion } from "@/lib/pipelineVisibility";
 import PageHeader from "@/components/PageHeader";
-import {LeadDashboard} from "@/components/LeadWorkspace";
+import {useLeads} from "@/components/LeadWorkspace";
+import {leadMetrics,bangkokMonth} from "@/lib/salesDashboard";
+import SalesChannelChart from "@/components/dashboard/SalesChannelChart";
+import {useMonthlyTargets,TargetEditor,TargetProgress} from "@/components/dashboard/MonthlyTarget";
 import { regionDisplayContext } from "@/lib/pipelineListPresentation";
 import { withMePipelines } from "@/lib/dashboardQueue";
 import { pipelineStageDisplay } from "@/lib/pipelineStatusTabs";
@@ -40,7 +43,7 @@ const DASHBOARD_STAGE_BADGE_TONES = {
 };
 
 export default function Dashboard() {
-  const { scopedOpportunities, maps, master, activeStages, profile, config, taskEntries, loading, error, refresh } = useData();
+  const { scopedOpportunities, maps, master, activeStages, profile, config, taskEntries, loading, error, refresh, salesChannelOptions } = useData();
   const alertCtx = overdueContext(maps, master, config);
   const navigate = useNavigate();
   const [createdMonth, setCreatedMonth] = useState("");
@@ -70,7 +73,7 @@ export default function Dashboard() {
   const regionContext = regionDisplayContext(cohort, maps.region, region, regions.map(r => r.id));
   // Assigned work may belong to a different AE; never credit it to this AE's sales.
   const sales = isAE ? cohort.filter((o) => o.owner_id === profile?.id) : cohort;
-  const { open, won } = dashboardMetrics(sales, {
+  const { open, won, lost } = dashboardMetrics(sales, {
     stages: maps.stage, internalTaskSlaDays: config?.internal_task_sla_days,
   });
   const overdue = open.filter(o => overdueReasons(o, maps.stage, config?.stage_watch_days, taskEntries, alertCtx).any);
@@ -135,8 +138,22 @@ export default function Dashboard() {
     };
     const aTime = timeOf(a), bTime = timeOf(b);
     return aTime === bTime ? String(a.id || "").localeCompare(String(b.id || "")) : aTime - bTime;
-  }).slice(0, 8);
-  const closeValue = sumValue(won) + sumValue(open);
+  }).slice(0, 5);
+  const leadData=useLeads("","",0);
+  const leadMonth=createdMonth||currentMonthKey();
+  const leads=leadData.items.filter(l=>(bangkokMonth(l.created_at)===leadMonth)&&(!region||l.region_id===region)&&(!isAE||l.owner_user_id===profile?.id));
+  const lm=leadMetrics(leads);
+  const leadReady=leadData.enabled&&!leadData.loading&&!leadData.error;
+  const actualWonScope=scopedOpportunities.filter(o=>(!region||o.region_id===region)&&(!isAE||o.owner_id===profile?.id));
+  const targetData=useMonthlyTargets(leadMonth);
+  const wonMonth=closeMonth||currentMonthKey();
+  const wonTargets=useMonthlyTargets(wonMonth===leadMonth?"":wonMonth);
+  const salesTargets=wonMonth===leadMonth?targetData:wonTargets;
+  const targetScope=isAE?"ae":region?"region":isSM&&regions.length===1?"region":"all";
+  const targetId=isAE?profile?.id:region||(isSM&&regions.length===1?regions[0].id:"");
+  const actualWon=sumValue(actualWonScope.filter(o=>o.status==="won"&&bangkokMonth(o.won_at)===wonMonth));
+  const refreshTargets=()=>{targetData.reload();wonTargets.reload();};
+  const leadLink=(interest="all")=>navigate("/pipeline?"+new URLSearchParams({stage:"lead",lead_month:leadMonth,lead_interest:interest,...(region?{region}:{})}));
 
   if (loading || error) {
     return (
@@ -180,7 +197,7 @@ export default function Dashboard() {
     <div className="geo-page space-y-4">
       <PageHeader
         title="Dashboard"
-        description={isAE ? "My overview" : isSM ? "Regional overview" : "Management overview"}
+        description={isAE ? "ภาพรวมของฉัน" : isSM ? "ภาพรวมภาค" : "ภาพรวมทุกภาค"}
         actions={
           <div className="flex min-w-0 flex-wrap items-end gap-3">
           <div className="w-[150px]">
@@ -196,24 +213,32 @@ export default function Dashboard() {
         }
       />
       {showRegions && <RegionQuickFilter regions={regions} value={region} onChange={setRegionFilter} />}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Metric title="มูลค่า Pipeline รวม" value={formatTHB(closeValue)} note="Net RC · Open + Won" />
-        <Metric title="มูลค่า Pipeline ที่เปิดอยู่"
-          value={formatTHB(sumValue(open))}
-          note={isAE ? "Net RC · ของฉัน" : isSM ? "Net RC · ในภาค" : "Net RC"}
-          onClick={() => toPipeline({ status: "open", ...(isAE ? { owner: profile.id } : {}) })} />
-        <Metric title="Pipeline ที่ส่งให้ฉัน"
-          value={String(assigned.length)}
-          note={isManagement ? "ของฉัน / ทีม Management" : "อยู่ในความรับผิดชอบ"}
-          onClick={() => toPipeline({ status: "open", ...withMeQuery })} />
-        <Metric title="Pipeline เกินกำหนด"
-          value={String(isManagement ? overdue.length : assignedOverdue.length)} note="ต้องติดตาม"
-          onClick={() => toPipeline({ status: "open", stuck: "1", ...(!isManagement ? { handler: profile.id } : {}) })} />
+      <Panel title="ผลการหาลูกค้าใหม่" meta={leadMonth} action={<TargetEditor initialMonth={leadMonth} initialScope={targetScope} initialId={targetId} onSaved={refreshTargets}/>}>
+        {!leadData.enabled?<p className="text-sm text-muted-foreground">Lead ยังไม่พร้อมใช้งาน</p>:leadData.loading?<p role="status" className="text-sm text-muted-foreground">กำลังโหลด Lead…</p>:leadData.error?<p role="alert" className="text-sm text-destructive">{leadData.error}</p>:<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Metric title="ลูกค้าใหม่" value={lm.count.toLocaleString()} note="" onClick={()=>leadLink()}/>
+          <Metric title="สร้าง Pipeline แล้ว" value={lm.converted.toLocaleString()} note="ลูกค้าไม่ซ้ำ"/>
+          <Metric title="อัตรา Conversion" value={lm.count?(lm.converted/lm.count*100).toFixed(1)+"%":"—"} note=""/>
+        </div>}
+        {leadReady&&(!isAE||!region)&&<TargetProgress items={targetData.items} month={leadMonth} type="lead" scope={targetScope} id={targetId} actual={lm.count}/>}
+        {targetData.error&&<p role="alert" className="text-xs text-muted-foreground">โหลดเป้าหมายไม่ได้ · <button type="button" className="underline" onClick={targetData.reload}>Retry</button></p>}
+      </Panel>
+      <section className="space-y-2"><h2 className="geo-panel-title">ภาพรวม Pipeline</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Metric title="Open" value={String(open.length)} note={formatTHB(sumValue(open))+" · Net RC"} onClick={()=>toPipeline({status:"open",...(isAE?{owner:profile.id}:{})})}/>
+          <Metric title="Won" value={String(won.length)} note={formatTHB(sumValue(won))+" · Net RC"} onClick={()=>toPipeline({status:"won",...(isAE?{owner:profile.id}:{})})}/>
+          <Metric title="Lost" value={String(lost.length)} note="Pipelines" onClick={()=>toPipeline({status:"lost",...(isAE?{owner:profile.id}:{})})}/>
+        </div><p className="text-xs text-muted-foreground">ตามเดือนที่สร้าง / เดือนที่คาดว่าจะปิดที่เลือก</p>
+        <div className="flex justify-end"><TargetEditor initialMonth={wonMonth} initialScope={targetScope} initialId={targetId} type="pipeline_net_rc" onSaved={refreshTargets}/></div>
+        {(!isAE||!region)&&salesTargets.items.some(t=>t.target_type==="pipeline_net_rc"&&t.target_month===wonMonth&&t.target_scope===targetScope&&t.scope_id===targetId&&Number(t.target_value)>0)&&<div className="rounded-lg border p-3"><p className="text-sm">Won จริงเดือน {wonMonth} · {formatTHB(actualWon)}</p><TargetProgress items={salesTargets.items} month={wonMonth} type="pipeline_net_rc" scope={targetScope} id={targetId} actual={actualWon}/></div>}
+      </section>
+      <Panel title="มูลค่า Pipeline ตาม Stage" meta="Open · Net RC"><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{stageRows.map((s,i)=><button key={s.id} type="button" className="text-left min-w-0 space-y-1" onClick={()=>toPipeline({status:"open",stage:s.id,...(isAE?{owner:profile.id}:{})})}><div className="flex justify-between gap-2 text-sm"><span>{s.name}</span><span className="tabular-nums">{s.count}</span></div><div className="font-medium tabular-nums">{formatTHB(s.value)}</div><div className="h-1.5 rounded-full bg-secondary"><div className={i===0?"h-full rounded-full bg-emerald-600/75":"h-full rounded-full bg-blue-500/75"} style={{width:(sumValue(open)>0?s.value/sumValue(open)*100:0)+"%"}}/></div></button>)}</div>
+      {legacyStageOpen.length>0&&<Button variant="outline" size="sm" className="mt-2" onClick={()=>navigate("/review-queue?tab=stage")}>{legacyStageOpen.length} Pipeline รอตรวจสอบ Stage</Button>}</Panel>
+      <Panel title="งานที่ต้องติดตาม"><div className="grid grid-cols-2 lg:grid-cols-4 gap-2">{[{label:"With Me",v:assigned.length,action:()=>toPipeline({status:"open",...withMeQuery})},{label:"Overdue",v:isManagement?overdue.length:assignedOverdue.length,action:()=>toPipeline({status:"open",stuck:"1",...(!isManagement?{handler:profile.id}:{})})},{label:dueLabel,v:open.filter(o=>o.expected_close_month===(closeMonth||currentMonthKey())).length,action:()=>toPipeline({status:"open",...(!closeMonth?{due_this_month:"1"}:{}),...(isAE?{owner:profile.id}:{})})},{label:"Lead Follow-up",v:leadReady?lm.followUp:"—",action:()=>leadLink("follow_up")}].map(q=><button key={q.label} type="button" onClick={q.action} className="text-left rounded-md px-2 py-1 hover:bg-secondary"><div className="text-xs text-muted-foreground">{q.label}</div><div className={"text-xl font-bold tabular-nums "+(q.label==="Overdue"?"text-brand":"")}>{q.v}</div></button>)}</div></Panel>
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
+        <SalesChannelChart opportunities={actualWonScope} anchor={closeMonth||currentMonthKey()} channels={salesChannelOptions||[]}/>
+        <Panel title="มูลค่า Pipeline ตามผลิตภัณฑ์" meta="Open · Net RC"><BarList rows={[...categoryRows].sort((a,b)=>b.value-a.value)} onSelect={id=>toPipeline({status:"open",product_category:id,...(isAE?{owner:profile.id}:{})})}/></Panel>
       </div>
-      <CloseStrip won={won} open={open} closeValue={closeValue} closeMonth={closeMonth}
-        onWon={() => toPipeline({ status: "won", ...(isAE ? { owner: profile.id } : {}) })}
-        onOpen={() => toPipeline({ status: "open", ...(isAE ? { owner: profile.id } : {}) })} />
-      <div className={`grid grid-cols-1 gap-4 ${isManagement ? "lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"}`}>
+      <div className="grid grid-cols-1 gap-3">
         <Panel title={isManagement ? "Pipeline ที่ต้องดำเนินการ" : "Pipeline ที่ฉันรับผิดชอบ"} meta={queue.length + " Pipelines"}>
           <div className="flex flex-wrap gap-1.5 mb-3" aria-label="Work queue filters">
             {tabs.map(([id, label]) =>
@@ -247,42 +272,24 @@ export default function Dashboard() {
             }>View All</Button>
           </div>
         </Panel>
-        <Panel title="มูลค่า Pipeline แยกตาม Stage" meta="Open · Net RC">
-          <BarList rows={stageRows} onSelect={(id) => toPipeline({ status: "open", stage: id, ...(isAE ? { owner: profile.id } : {}) })} />
-          {legacyStageOpen.length > 0 && (
-            <button type="button" onClick={() => navigate("/review-queue?tab=stage")}
-              className="mt-3 inline-flex min-h-8 items-center gap-1.5 text-left text-xs font-medium text-foreground hover:text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              {legacyStageOpen.length} Pipeline รอตรวจสอบ Stage <span aria-hidden="true">→</span>
-            </button>
-          )}
-        </Panel>
       </div>
-      {(isSM || isManagement) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Panel title={(isManagement || isSM) && !region && regions.length > 1 ? "มูลค่า Pipeline แยกตามภาค" : "มูลค่า Pipeline แยกตาม AE"} meta="Open · Net RC">
-            <BreakdownTable rows={(isManagement || isSM) && !region && regions.length > 1 ? regionRows : ownerRows}
-              label={(isManagement || isSM) && !region && regions.length > 1 ? "Region" : "AE Owner"}
-              onSelect={(id) => (isManagement || isSM) && !region && regions.length > 1 ? setRegionFilter(id) : toPipeline({ status: "open", owner: id })} />
-          </Panel>
-          <Panel title="มูลค่า Pipeline แยกตามประเภทผลิตภัณฑ์" meta="Open · Net RC">
-            <BarList rows={categoryRows} onSelect={(id) => toPipeline({ status: "open", product_category: id, ...(isAE ? { owner: profile.id } : {}) })} />
-          </Panel>
-        </div>
-      )}
-      <LeadDashboard region={region}/>
+      {(isSM||isManagement)&&<Panel title={!region&&regions.length>1?"ผลการดำเนินงานรายภาค":"ผลการดำเนินงานราย AE"}>
+        <PerformanceRows regions={regions} members={Object.values(maps.member||{})} region={region} leads={leads} sales={sales} activeStages={activeStages} leadReady={leadReady} targets={targetData.items} month={leadMonth} onRegion={setRegionFilter} onOwner={id=>toPipeline({owner:id,status:"open"})}/>
+      </Panel>}
+      {(isSM||isManagement)&&<Panel title="ประมาณการยอดขาย" meta="Expected Close · Net RC"><ForecastRows rows={sales.filter(o=>["open","won"].includes(o.status))} maps={maps} activeStages={activeStages} onOpen={id=>navigate("/opportunity/"+encodeURIComponent(id))}/></Panel>}
       <p className="text-[11px] text-muted-foreground">
-        Metrics use the intersection of Created Month, Expected Close and permitted Region. Won is filtered by Expected Close, not by the actual Won date.
+        Lead ใช้เดือนที่สร้าง · Pipeline ใช้เดือนที่สร้างและเดือนที่คาดว่าจะปิด · กราฟช่องทางใช้วันที่ Won จริง
       </p>
     </div>
   );
 }
 
-function Panel({ title, meta, children }) {
+function Panel({ title, meta, action, children }) {
   return (
     <section className="rounded-xl border border-border bg-card p-4 shadow-soft min-w-0">
       <div className="flex justify-between items-center gap-3 mb-4">
         <h2 className="geo-panel-title">{title}</h2>
-        {meta && <span className="text-[10px] text-muted-foreground shrink-0">{meta}</span>}
+        <div className="flex flex-wrap items-center justify-end gap-2">{meta && <span className="text-xs text-muted-foreground shrink-0">{meta}</span>}{action}</div>
       </div>
       {children}
     </section>
@@ -291,37 +298,14 @@ function Panel({ title, meta, children }) {
 
 function Metric({ title, value, note, onClick }) {
   const children = <>
-    <div className="geo-metric-label truncate" title={title} style={{ fontSize: "13px", lineHeight: "18px", fontWeight: 600 }}>{title}</div>
+    <div className="geo-metric-label" title={title}>{title}</div>
     <div className="geo-metric-value">{value}</div>
     <div className="geo-metric-note">{note}</div>
   </>;
   return onClick
     ? <button type="button" onClick={onClick}
-        className="rounded-xl border border-border bg-card p-4 text-left hover:border-brand/40 hover:bg-secondary/20 min-w-0">{children}</button>
-    : <div className="rounded-xl border border-border bg-card p-4 min-w-0">{children}</div>;
-}
-
-function CloseStrip({ won, open, closeValue, closeMonth, onWon, onOpen }) {
-  const wonValue = sumValue(won);
-  const openValue = sumValue(open);
-  return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3 flex flex-wrap items-center gap-4">
-      <div className="min-w-[155px]">
-        <div className="text-[12px] font-semibold">สถานะ Pipeline</div>
-        <div className="text-[10px] text-muted-foreground">{closeMonth ? "Expected Close · Selected Month" : "Expected Close · All Months"}</div>
-      </div>
-      <div className="flex-1 min-w-[160px]">
-        <div className="flex gap-3 justify-between text-[11px] mb-2">
-          <button className="hover:underline" onClick={onWon} type="button"><strong>Won</strong> {formatTHB(wonValue)} · {won.length}</button>
-          <button className="hover:underline" onClick={onOpen} type="button"><strong>Open</strong> {formatTHB(openValue)} · {open.length}</button>
-        </div>
-        <div className="flex h-2 rounded-full bg-secondary overflow-hidden" aria-label="Won and Open Net RC">
-          <div className="bg-emerald-600/75 h-full" style={{ width: (closeValue ? wonValue / closeValue * 100 : 0) + "%" }} />
-          <div className="bg-brand/65 h-full" style={{ width: (closeValue ? openValue / closeValue * 100 : 0) + "%" }} />
-        </div>
-      </div>
-    </div>
-  );
+        className="rounded-lg border border-border bg-card p-3 text-left hover:border-brand/40 hover:bg-secondary/20 min-w-0">{children}</button>
+    : <div className="rounded-lg border border-border bg-card p-3 min-w-0">{children}</div>;
 }
 
 function BarList({ rows, onSelect }) {
@@ -366,13 +350,13 @@ function BreakdownTable({ rows, label, onSelect }) {
 function OpportunityTable({ rows, maps, activeStages = [], showRegion = false, regionColumn = false, emptyMessage = "ไม่มี Pipeline ในรายการนี้", onOpen }) {
   if (!rows.length) return <EmptyRow message={emptyMessage} />;
   return <div className="overflow-x-auto">
-    <table className={`w-full table-fixed text-[12px] ${regionColumn ? "min-w-[560px]" : "min-w-[410px]"}`}>
+    <table className={`w-full table-fixed text-[12px] ${regionColumn ? "min-w-[620px]" : "min-w-[460px]"}`}>
       <colgroup>
         {/* Give customer names the remaining space without stretching Stage/Net RC. */}
         <col />
         {regionColumn && <col className="w-[118px]" />}
         <col className="w-[106px]" />
-        <col className="w-[116px]" />
+        <col className="w-[156px]" />
       </colgroup>
       <thead><tr className="border-b border-border text-muted-foreground">
         <th className="py-1.5 text-left font-medium">Customer</th>
@@ -383,7 +367,7 @@ function OpportunityTable({ rows, maps, activeStages = [], showRegion = false, r
       <tbody>{rows.map((o) => {
         const stageDisplay = pipelineStageDisplay(o, activeStages, maps.stage);
         return (
-          <tr className="h-[52px] border-b border-border last:border-0" key={o.id}>
+          <tr className="border-b border-border last:border-0" key={o.id}>
             <td className="py-2 pr-2 align-middle">
               <div className="flex min-w-0 flex-col justify-center gap-0.5">
                 <button type="button" className="block w-full min-w-0 truncate text-left font-medium leading-5 hover:text-brand hover:underline"
@@ -418,4 +402,19 @@ function OpportunityTable({ rows, maps, activeStages = [], showRegion = false, r
 
 function EmptyRow({ message = "ไม่มี Pipeline ในรายการนี้" }) {
   return <div className="text-[12px] text-muted-foreground py-7 text-center">{message}</div>;
+}
+
+function PerformanceRows({regions,members,region,leads,sales,activeStages,leadReady,targets,month,onRegion,onOwner}){
+ const byRegion=!region&&regions.length>1;
+ const groups=byRegion?regions:members.filter(m=>m.active&&m.app_role==="ae"&&(region?m.region_ids?.includes(region):regions.some(r=>m.region_ids?.includes(r.id))));
+ const rows=groups.map(g=>{const p=sales.filter(o=>byRegion?o.region_id===g.id:o.owner_id===g.id),l=leads.filter(o=>byRegion?o.region_id===g.id:o.owner_user_id===g.id),open=p.filter(o=>o.status==="open");const target=(!byRegion&&region&&g.region_ids?.some(id=>id!==region))?undefined:targets.find(t=>t.target_month===month&&t.target_type==="lead"&&t.ownership==="assigned"&&t.target_scope===(byRegion?"region":"ae")&&t.scope_id===g.id&&Number(t.target_value)>0)?.target_value;return {g,l:l.length,target,open:open.length,won:p.filter(o=>o.status==="won").length,lost:p.filter(o=>o.status==="lost").length,stage:activeStages.map(s=>open.filter(o=>o.stage_id===s.id).length),v:sumValue(open)};}).sort((a,b)=>b.v-a.v);
+ return <div className="overflow-x-auto"><table className="w-full min-w-[660px] text-sm"><thead><tr className="text-xs text-muted-foreground border-b"><th className="text-left py-2">{byRegion?"Region":"AE Owner"}</th><th className="text-right">Lead</th>{activeStages.map(s=><th key={s.id} className="text-right">{s.name}</th>)}<th className="text-right">Open</th><th className="text-right">Won</th><th className="text-right">Lost</th><th className="text-right">Net RC</th></tr></thead><tbody>{rows.map(r=><tr key={r.g.id} className="border-b last:border-0"><td className="py-2 pr-3"><button type="button" className="text-left hover:underline" onClick={()=>byRegion?onRegion(r.g.id):onOwner(r.g.id)}>{r.g.name}</button></td><td className="text-right tabular-nums">{leadReady?r.l:"—"}{leadReady&&r.target?(" / "+r.target+" · "+(r.l/r.target*100).toFixed(0)+"%"):""}</td>{r.stage.map((n,i)=><td key={i} className="text-right tabular-nums">{n}</td>)}<td className="text-right">{r.open}</td><td className="text-right">{r.won}</td><td className="text-right">{r.lost}</td><td className="text-right tabular-nums whitespace-nowrap">{formatTHB(r.v)}</td></tr>)}</tbody></table></div>;
+}
+function ForecastRows({rows,maps,activeStages,onOpen}){
+ const [expanded,setExpanded]=useState({}),[show,setShow]=useState(false);
+ const group=(items,fn)=>{const out=new Map();for(const o of items){const id=fn(o)||"—";if(!out.has(id))out.set(id,[]);out.get(id).push(o);}return [...out.entries()];};
+ const cols=[{id:"won",name:"Won"},...activeStages.map(s=>({id:s.id,name:s.name}))];
+ const value=(items,k)=>sumValue(items.filter(o=>k==="won"?o.status==="won":o.status==="open"&&o.stage_id===k));
+ function render(items,depth,path){const keyFn=[o=>o.region_id,o=>o.owner_id,o=>o.business_id||o.customer_name,o=>o.id][depth];return group(items,keyFn).map(([id,subset])=>{const k=JSON.stringify([...path,id]),name=depth===0?maps.region?.[id]?.name||id:depth===1?maps.member?.[id]?.name||id:depth===2?subset[0].customer_name||id:(maps.category?.[subset[0].product_category_id]?.name||id)+" · "+id;return <React.Fragment key={k}><tr className="border-b"><td className="py-2 pr-3" style={{paddingLeft:depth*16}}><button type="button" className="text-left hover:underline" aria-expanded={depth<3?!!expanded[k]:undefined} onClick={()=>depth===3?onOpen(id):setExpanded(old=>({...old,[k]:!old[k]}))}>{depth<3?(expanded[k]?"− ":"+ "):""}{name}</button></td>{cols.map(c=><td key={c.id} className="text-right whitespace-nowrap tabular-nums">{formatTHB(value(subset,c.id))}</td>)}</tr>{depth<3&&expanded[k]&&render(subset,depth+1,[...path,id])}</React.Fragment>;});}
+ return <details onToggle={e=>setShow(e.currentTarget.open)}><summary className="cursor-pointer text-sm text-muted-foreground">ดูรายละเอียดรายภาค / AE / ลูกค้า</summary>{show&&<div className="mt-2 overflow-x-auto"><table className="w-full min-w-[600px] text-sm"><thead><tr className="border-b"><th className="text-left py-2">Region / AE / Customer</th>{cols.map(c=><th key={c.id} className="text-right">{c.name}</th>)}</tr></thead><tbody>{render(rows,0,[])}</tbody></table></div>}</details>;
 }

@@ -158,6 +158,8 @@
   body {
     @apply bg-shell text-foreground font-body antialiased;
     font-optical-sizing: auto;
+    font-synthesis: none;
+    line-height: 1.55;
     font-kerning: normal;
   }
 }
@@ -169,13 +171,13 @@
   }
 
   .geo-page-header {
-    @apply flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between;
+    @apply flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between;
   }
 
   .geo-page-title {
     @apply m-0 font-semibold text-foreground;
     font-size: 22px;
-    line-height: 1.3;
+    line-height: 1.5;
     letter-spacing: -0.025em;
   }
 
@@ -199,19 +201,19 @@
   .geo-filter-label {
     @apply font-medium text-muted-foreground;
     font-size: 12px;
-    line-height: 18px;
+    line-height: 1.5;
   }
 
   .geo-metric-label {
     @apply font-medium text-muted-foreground;
     font-size: 13px;
-    line-height: 19px;
+    line-height: 1.5;
   }
 
   .geo-metric-value {
     @apply mt-2 font-semibold tabular-nums text-foreground;
     font-size: clamp(22px, 1.9vw, 26px);
-    line-height: 1.28;
+    line-height: 1.45;
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
@@ -229,8 +231,23 @@
   }
 }
 
-/* Pipeline-only: matched real Thai/Latin weights, no global app typography rewrite. */
+/* Same font family for the entire app. */
 .pipeline-typography {
   font-family: "Inter", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
 }
+
+/* Shared typography and alignment; leave intentional scroll containers intact. */
+@layer base {
+  html, body, button, input, select, textarea, option { font-family: var(--font-body); }
+  button, input, select, textarea { font-synthesis: none; }
+  svg text, .recharts-text, .recharts-default-tooltip, .recharts-legend-item-text {font-family:var(--font-body);}
+}
+.geo-page-header {align-items:flex-start;min-height:64px;}
+.geo-page-actions {align-items:flex-start;}
+.geo-page-title {font-weight:700;letter-spacing:0;}
+.geo-panel-title {font-size:16px;font-weight:500;line-height:1.5;}
+.geo-page .geo-metric-value {margin-top:2px;}
+.geo-page :is(button,[role="tab"],[role="combobox"]) {line-height:1.45;}
+.geo-page :is(th,td) {line-height:1.5;}
+.geo-page .recharts-wrapper {max-width:100%;}

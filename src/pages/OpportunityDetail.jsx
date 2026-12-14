@@ -100,14 +100,14 @@ export default function OpportunityDetail() {
   const canSoftDelete = canDeletePipeline(profile, op);
 
   return (
-    <div className="mx-auto max-w-[1440px] p-4 md:p-6 lg:p-8">
+    <div className="geo-page">
       <button type="button" onClick={() => navigate(-1)} className="mb-4 inline-flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Back to Pipeline
       </button>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">{op.customer_name}</h1>
+            <h1 className="geo-page-title">{op.customer_name}</h1>
             <Badge className={statusColor[op.status]}>{STATUS_LABELS[op.status]}</Badge>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">{region?.name || "Not assigned"} · AE: {owner?.name || "Not assigned"}</p>

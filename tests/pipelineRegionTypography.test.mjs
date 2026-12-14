@@ -27,7 +27,7 @@ test("Region chip styling stays neutral on Pipeline without changing shared Dash
 
 test("Pipeline Stage and Region chips are slightly denser and use matching hover palettes without changing Dashboard defaults",()=>{
  assert.ok(pipeline.includes('className="flex min-w-0 max-w-full flex-wrap items-center gap-2 overflow-visible py-1" role="group" aria-label="Quick filter by Stage"'));
- assert.ok(pipeline.includes('inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid px-3 text-xs leading-none font-medium'));
+ assert.ok(pipeline.includes('inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-solid px-3 text-xs leading-normal font-medium'));
  assert.ok(pipeline.includes('STG001: "border-[#B7E4C7] bg-[#ECFDF3] text-[#2F855A] hover:bg-[#DCFCE7]"'));
  assert.ok(pipeline.includes('STG002: "border-[#BFDBFE] bg-[#EFF6FF] text-[#2563EB] hover:bg-[#DBEAFE]"'));
  assert.ok(pipeline.includes('STG003: "border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C] hover:bg-[#FFEDD5]"'));
@@ -73,16 +73,7 @@ test("All four pastel stages stay distinct from approved solid pastel Won and Lo
  assert.ok(read('pages/OpportunityDetail.jsx').includes('border-[#DDD6FE] bg-[#F5F3FF]'));
 });
 
-test("Pipeline-specific Thai and English use real font weights without changing app-wide font stack",()=>{
- assert.ok(css.includes('family=Noto+Sans+Thai:wght@400;500;600'));
- assert.ok(css.includes('.pipeline-typography {'));
- assert.ok(css.includes('font-family: "Inter", "Noto Sans Thai"'));
- assert.ok(css.includes('font-synthesis: none'));
- assert.ok(css.includes('--font-body: "Inter", "LINE Seed Sans TH"'));
- assert.equal((pipeline.match(/className="geo-page pipeline-typography"/g)||[]).length,3);
- assert.ok(pipeline.includes('text-[13px] leading-5" title={o.customer_name}'));
- assert.ok(pipeline.includes('px-2.5 py-1.5 text-[12px] font-normal text-muted-foreground'));
-});
+test("Pipeline typography retains production font stack",()=>{assert.ok(css.includes(".pipeline-typography {"));assert.ok(css.includes('font-family: "Inter", "Noto Sans Thai"'));assert.ok(css.includes("font-synthesis: none"));assert.ok(css.includes('--font-body: "Inter", "LINE Seed Sans TH"'));assert.equal((pipeline.match(/className="geo-page pipeline-typography"/g)||[]).length,3);assert.ok(pipeline.includes('text-[13px] leading-5" title={o.customer_name}'));assert.ok(pipeline.includes('px-2.5 py-1.5 text-[12px] font-normal text-muted-foreground'));});
 
 test("Uniform hover and all original actions remain; no data/backend contract touched",()=>{
  assert.ok(pipeline.includes('cursor-pointer bg-card transition-colors'));

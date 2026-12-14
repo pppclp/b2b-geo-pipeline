@@ -1,0 +1,12 @@
+import React,{useMemo,useState} from "react";
+import {BarChart,Bar,XAxis,YAxis,CartesianGrid,Tooltip,Legend,ResponsiveContainer} from "recharts";
+import {salesChannelSeries} from "@/lib/salesDashboard";
+const colors=["#D71935","#718097","#D8A16B","#397C73","#A184A6","#9CA3AF"];
+export default function SalesChannelChart({opportunities,anchor,channels}){
+ const [mode,setMode]=useState("value");
+ const {series,rows,undated,missing}=useMemo(()=>salesChannelSeries(opportunities,anchor,channels),[opportunities,anchor,channels]);
+ const data=mode==="value"?rows:rows.map(r=>({...r,...Object.fromEntries(series.map(s=>[s.key,r.total?r[s.key]/r.total*100:0]))}));
+ return <section className="rounded-xl border bg-card p-4 min-w-0"><div className="flex flex-wrap items-start justify-between gap-2 mb-2"><div><h2 className="geo-panel-title">ยอดขายตามช่องทาง</h2><p className="text-xs text-muted-foreground">Won จริง · Net RC บาท/เดือน</p></div><div className="flex gap-1">{["value","share"].map(k=><button key={k} type="button" aria-pressed={mode===k} onClick={()=>setMode(k)} className={"rounded-md border px-2 py-1 text-xs "+(mode===k?"bg-brand-tint text-brand border-brand":"")}>{k==="value"?"มูลค่า":"สัดส่วน"}</button>)}</div></div>
+ {rows.some(r=>r.total>0)?<div className="h-[225px] min-w-0"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{left:0,right:8,top:8,bottom:8}}><CartesianGrid vertical={false} strokeDasharray="3 3"/><XAxis dataKey="month" tickFormatter={v=>v.slice(5)+"/"+v.slice(2,4)} tick={{fontSize:12}}/><YAxis width={54} tick={{fontSize:11}} domain={mode==="share"?[0,100]:[0,"auto"]} tickFormatter={v=>mode==="share"?v+"%":Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}).format(v)}/><Tooltip formatter={(v,name,e)=>{const r=rows.find(x=>x.month===e.payload.month),a=r?.[e.dataKey]||0;return [a.toLocaleString("th-TH")+" บาท · "+(r?.total?(a/r.total*100).toFixed(1):"0")+"%",name]}}/><Legend wrapperStyle={{fontSize:12,lineHeight:"1.5"}}/>{series.map((s,i)=><Bar key={s.key} dataKey={s.key} name={s.name} stackId="channel" fill={colors[i%colors.length]} maxBarSize={48}/>)}</BarChart></ResponsiveContainer></div>:<p className="py-8 text-center text-sm text-muted-foreground">ไม่มีมูลค่า Won ที่มีวันที่ปิดจริงในช่วงนี้</p>}
+ {(undated>0||missing>0)&&<p className="text-xs text-muted-foreground">ไม่รวม {undated} รายการที่ไม่มีวันที่ปิดจริง และ {missing} รายการที่ไม่มีมูลค่าที่ใช้ได้</p>}</section>;
+}

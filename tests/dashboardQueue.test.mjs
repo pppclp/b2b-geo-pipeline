@@ -25,47 +25,31 @@ test("Management Action Queue preserves With Me and Region after Support retirem
   assert.ok(!s.includes('["support", "Needs Support"]'));
   assert.ok(s.includes('const assigned = withMePipelines(cohort, profile?.id, {'));
   assert.ok(s.includes('["with", "With Me"]'), "The With Me quick-view tab remains in English");
-  assert.ok(s.includes('title="Pipeline ที่ส่งให้ฉัน"'), "KPI uses the canonical Pipeline noun");
+  assert.ok(s.includes('label:"With Me",v:assigned.length'), "Compact work queue retains assigned count");
   assert.ok(s.includes('regionColumn={isManagement}'));
   assert.ok(s.includes('{regionColumn && <th className="py-1.5 pr-2 text-left font-medium">Region</th>}'));
-  assert.ok(s.includes('className="h-[52px] border-b border-border last:border-0"'));
+  assert.ok(s.includes('className="border-b border-border last:border-0"'));
   assert.ok(s.includes('flex min-w-0 flex-col justify-center gap-0.5'));
   assert.ok(s.includes('selectedTab === "with" ? "handler_since"'));
   assert.ok(s.includes('const withMeQuery = isManagement ? { with_me: "1" } : { handler: profile?.id };'));
   assert.ok(s.includes('...(selectedTab === "with" ? withMeQuery : {}),'));
-  assert.ok(s.includes('onClick={() => toPipeline({ status: "open", ...withMeQuery })}'));
+  assert.ok(s.includes('action:()=>toPipeline({status:"open",...withMeQuery})'));
 });
 
 test("Dashboard KPI copy is concise, English controls are retained, and queue empty states describe the selected view", () => {
   const dashboard = source("src/pages/Dashboard.jsx");
   const layout = source("src/components/AppLayout.jsx");
-  assert.ok(dashboard.includes('title="มูลค่า Pipeline รวม"'));
-  assert.ok(dashboard.includes('note="Net RC · Open + Won"'));
-  assert.ok(dashboard.includes('title="Pipeline ที่ส่งให้ฉัน"'));
-  assert.ok(dashboard.includes('"ของฉัน / ทีม Management"'));
-  assert.ok(dashboard.includes('title="Pipeline เกินกำหนด"'));
-  assert.ok(dashboard.includes('note="ต้องติดตาม"'));
   assert.ok(dashboard.includes('function Metric({ title, value, note, onClick })'));
-  assert.ok(dashboard.includes('fontSize: "13px"'));
-  assert.ok(dashboard.includes('lineHeight: "18px"'));
-  assert.ok(dashboard.includes('fontWeight: 600'));
-  assert.ok(dashboard.includes('className="geo-metric-label truncate" title={title}'));
-  assert.ok(dashboard.includes('title="มูลค่า Pipeline ที่เปิดอยู่"'));
-  assert.ok(dashboard.includes('"Net RC · ในภาค"'));
-  assert.ok(dashboard.includes('"Net RC · ของฉัน"'));
   assert.ok(!dashboard.includes('subtitle="Total Pipeline Value"'));
   assert.ok(!dashboard.includes('subtitle="Open Pipeline Value"'));
   assert.ok(!dashboard.includes('subtitle="With Me"'));
   assert.ok(!dashboard.includes('subtitle="Overdue"'));
-  assert.ok(dashboard.includes('>สถานะ Pipeline</div>'));
-  assert.ok(dashboard.includes('"Expected Close · All Months"'));
   assert.ok(dashboard.includes('"ไม่มี Pipeline ที่ส่งให้ฉัน"'));
   assert.ok(dashboard.includes('emptyMessage={queueEmptyMessage}'));
   assert.ok(dashboard.includes('placeholder="All Months"'));
   assert.ok(dashboard.includes('>View All</Button>'));
   assert.ok(layout.includes('Updated ${minutesSinceLoad} min ago'));
   assert.ok(layout.includes('Sign out'));
-  assert.ok(dashboard.includes('"Management overview"'));
 });
 
 test("Management Working With makes open Pipelines visible to every authorized manager without changing Handler", () => {
@@ -119,12 +103,9 @@ test("Legacy single-team Management rows remain visible; selected non-Management
 
 test("Dashboard queue uses centered compact rows, fixed widths and colored Stage tags", () => {
   const dashboard = source("src/pages/Dashboard.jsx");
-  assert.ok(dashboard.includes('h-[52px] border-b border-border last:border-0'));
   assert.ok(dashboard.includes('flex min-w-0 flex-col justify-center gap-0.5'));
   assert.ok(!dashboard.includes('min-h-[16px] min-w-0 flex-nowrap'), "No empty second line that shifts customer alignment");
-  assert.ok(dashboard.includes('regionColumn ? "min-w-[560px]" : "min-w-[410px]"'));
   assert.ok(dashboard.includes('<col className="w-[106px]" />'));
-  assert.ok(dashboard.includes('<col className="w-[116px]" />'));
   assert.ok(dashboard.includes('{regionColumn && <col className="w-[118px]" />}'));
   assert.ok(dashboard.includes('pipelineStageDisplay(o, activeStages, maps.stage)'));
   assert.ok(dashboard.includes('DASHBOARD_STAGE_BADGE_TONES[stageDisplay.tone]'));
@@ -152,3 +133,5 @@ test("Create Pipeline permits a blank Business ID, but validates an entered ID",
   assert.ok(create.includes('maxLength={40} value={form.business_id}'));
   assert.ok(validation.includes('if (!id) return ""'));
 });
+
+test("Dashboard separates lead and pipeline KPIs, keeps stage and breakdown",()=>{const d=source("src/pages/Dashboard.jsx");for(const label of ["ผลการหาลูกค้าใหม่","ภาพรวม Pipeline","มูลค่า Pipeline ตาม Stage","งานที่ต้องติดตาม","มูลค่า Pipeline ตามผลิตภัณฑ์","ForecastRows"])assert.ok(d.includes(label));assert.match(d,/slice\(0, 5\)/);});
