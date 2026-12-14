@@ -73,7 +73,7 @@ test("All four pastel stages stay distinct from approved solid pastel Won and Lo
  assert.ok(read('pages/OpportunityDetail.jsx').includes('border-[#DDD6FE] bg-[#F5F3FF]'));
 });
 
-test("Pipeline typography retains production font stack",()=>{assert.ok(css.includes(".pipeline-typography {"));assert.ok(css.includes("font-family: "Inter", "Noto Sans Thai""));assert.ok(css.includes("font-synthesis: none"));assert.ok(css.includes('--font-body: "Inter", "LINE Seed Sans TH"'));assert.equal((pipeline.match(/className="geo-page pipeline-typography"/g)||[]).length,3);assert.ok(pipeline.includes('text-[13px] leading-5" title={o.customer_name}'));assert.ok(pipeline.includes('px-2.5 py-1.5 text-[12px] font-normal text-muted-foreground'));});
+test("Pipeline typography retains production font stack",()=>{assert.ok(css.includes(".pipeline-typography {"));assert.ok(css.includes('font-family: "Inter", "Noto Sans Thai"'));assert.ok(css.includes("font-synthesis: none"));assert.ok(css.includes('--font-body: "Inter", "LINE Seed Sans TH"'));assert.equal((pipeline.match(/className="geo-page pipeline-typography"/g)||[]).length,3);assert.ok(pipeline.includes('text-[13px] leading-5" title={o.customer_name}'));assert.ok(pipeline.includes('px-2.5 py-1.5 text-[12px] font-normal text-muted-foreground'));});
 
 test("Uniform hover and all original actions remain; no data/backend contract touched",()=>{
  assert.ok(pipeline.includes('cursor-pointer bg-card transition-colors'));
