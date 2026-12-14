@@ -19,7 +19,7 @@ test("approved UAT work view copy is shared", () => {
   assert.ok(dashboard.includes('overdue: "Pipeline เกินกำหนด"'));
 });
 
-test("Dashboard headings separate leads and Pipeline status without duplicate KPIs",()=>{const source=file("src/pages/Dashboard.jsx");for(const name of ["ผลการหาลูกค้าใหม่","ภาพรวม Pipeline","มูลค่า Pipeline ตาม Stage","งานที่ต้องติดตาม","มูลค่า Pipeline ตามผลิตภัณฑ์","Pipeline ที่ต้องดำเนินการ"])assert.ok(source.includes(name));for(const name of ["Open","Won","Lost"])assert.ok(source.includes('title="'+name+'"'));assert.ok(source.includes('note={formatTHB(sumValue(open))+" · Net RC"}'));assert.ok(source.includes('note={formatTHB(sumValue(won))+" · Net RC"}'));assert.ok(source.includes('meta={queue.length + " Pipelines"}'));assert.ok(!source.includes('title="มูลค่า Pipeline รวม"'));assert.ok(source.includes("DASHBOARD_VIEW_SUBTITLES"));});
+test("Dashboard headings separate leads and Pipeline status without duplicate KPIs",()=>{const source=file("src/pages/Dashboard.jsx");for(const name of ["ภาพรวม Lead","ภาพรวม Pipeline","มูลค่า Pipeline ตาม Stage","งานที่ต้องติดตาม","มูลค่า Pipeline ตามผลิตภัณฑ์","Pipeline ที่ต้องดำเนินการ"])assert.ok(source.includes(name));for(const name of ["Open","Won","Lost"])assert.ok(source.includes('title="'+name+'"'));assert.ok(source.includes('note={formatTHB(sumValue(open))+" · Net RC"}'));assert.ok(source.includes('note={formatTHB(sumValue(won))+" · Net RC"}'));assert.ok(source.includes('meta={queue.length + " Pipelines"}'));assert.ok(!source.includes('title="มูลค่า Pipeline รวม"'));assert.ok(source.includes("DASHBOARD_VIEW_SUBTITLES"));});
 
 test("navigation and form data keys remain stable after label translation", () => {
   const nav = file("src/components/AppLayout.jsx");

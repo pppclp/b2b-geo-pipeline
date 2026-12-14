@@ -151,6 +151,8 @@ export default function Dashboard() {
   const salesTargets=wonMonth===leadMonth?targetData:wonTargets;
   const targetScope=isAE?"ae":region?"region":isSM&&regions.length===1?"region":"all";
   const targetId=isAE?profile?.id:region||(isSM&&regions.length===1?regions[0].id:"");
+  const leadTargetVisible=(!isAE||!region)&&targetData.enabled;
+  const leadTargets=leadTargetVisible?targetData.items.filter(t=>t.target_month===leadMonth&&t.target_type==="lead"&&t.target_scope===targetScope&&t.scope_id===targetId&&Number(t.target_value)>0):[];
   const actualWon=sumValue(actualWonScope.filter(o=>o.status==="won"&&bangkokMonth(o.won_at)===wonMonth));
   const refreshTargets=()=>{targetData.reload();wonTargets.reload();};
   const leadLink=(interest="all")=>navigate("/pipeline?"+new URLSearchParams({stage:"lead",lead_month:leadMonth,lead_interest:interest,...(region?{region}:{})}));
@@ -213,20 +215,19 @@ export default function Dashboard() {
         }
       />
       {showRegions && <RegionQuickFilter regions={regions} value={region} onChange={setRegionFilter} />}
-      <Panel title="ผลการหาลูกค้าใหม่" meta={leadMonth} action={<TargetEditor initialMonth={leadMonth} initialScope={targetScope} initialId={targetId} onSaved={refreshTargets}/>}>
-        {!leadData.enabled?<p className="text-sm text-muted-foreground">Lead ยังไม่พร้อมใช้งาน</p>:leadData.loading?<p role="status" className="text-sm text-muted-foreground">กำลังโหลด Lead…</p>:leadData.error?<p role="alert" className="text-sm text-destructive">{leadData.error}</p>:<div className="dashboard-lead-metrics grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <Metric title="ลูกค้าใหม่" value={lm.count.toLocaleString()} note="" onClick={()=>leadLink()}/>
-          <Metric title="สร้าง Pipeline แล้ว" value={lm.converted.toLocaleString()} note=""/>
-          <Metric title="อัตราสร้าง Pipeline" value={lm.count?(lm.converted/lm.count*100).toFixed(1)+"%":"—"} note=""/>
+      <Panel compact title="ภาพรวม Lead" meta={leadMonth} action={<TargetEditor compact initialMonth={leadMonth} initialScope={targetScope} initialId={targetId} onSaved={refreshTargets}/>}>
+        {!leadData.enabled?<p className="text-sm text-muted-foreground">Lead ยังไม่พร้อมใช้งาน</p>:leadData.loading?<p role="status" className="text-sm text-muted-foreground">กำลังโหลด Lead…</p>:leadData.error?<p role="alert" className="text-sm text-destructive">{leadData.error}</p>:<div className="dashboard-overview-metrics grid grid-cols-1 sm:grid-cols-3">
+          <Metric title="Lead Achievement" value={<LeadAchievement actual={lm.count} targets={leadTargets}/>} note={leadTargetVisible&&!targetData.loading&&!targetData.error&&!leadTargets.length?"ยังไม่ได้กำหนดเป้าหมาย":""} onClick={()=>leadLink()}/>
+          <Metric title="Converted Leads" value={lm.converted.toLocaleString()} note=""/>
+          <Metric title="Conversion Rate" value={lm.count?(lm.converted/lm.count*100).toFixed(1)+"%":"—"} note=""/>
         </div>}
-        {leadReady&&(!isAE||!region)&&<TargetProgress items={targetData.items} month={leadMonth} type="lead" scope={targetScope} id={targetId} actual={lm.count}/>}
         {targetData.error&&<p role="alert" className="text-xs text-muted-foreground">โหลดเป้าหมายไม่ได้ · <button type="button" className="underline" onClick={targetData.reload}>ลองใหม่</button></p>}
       </Panel>
-      <Panel title="ภาพรวม Pipeline" action={<TargetEditor initialMonth={wonMonth} initialScope={targetScope} initialId={targetId} type="pipeline_net_rc" onSaved={refreshTargets}/>} >
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <Metric title="Open" value={String(open.length)} note={formatTHB(sumValue(open))+" · Net RC"} onClick={()=>toPipeline({status:"open",...(isAE?{owner:profile.id}:{})})}/>
-          <Metric title="Won" value={String(won.length)} note={formatTHB(sumValue(won))+" · Net RC"} onClick={()=>toPipeline({status:"won",...(isAE?{owner:profile.id}:{})})}/>
-          <Metric title="Lost" value={String(lost.length)} note="รายการ" onClick={()=>toPipeline({status:"lost",...(isAE?{owner:profile.id}:{})})}/>
+      <Panel compact title="ภาพรวม Pipeline" action={<TargetEditor compact initialMonth={wonMonth} initialScope={targetScope} initialId={targetId} type="pipeline_net_rc" onSaved={refreshTargets}/>} >
+        <div className="dashboard-overview-metrics grid grid-cols-1 sm:grid-cols-3">
+          <Metric tone="bg-slate-500" title="Open" value={String(open.length)} note={formatTHB(sumValue(open))+" · Net RC"} onClick={()=>toPipeline({status:"open",...(isAE?{owner:profile.id}:{})})}/>
+          <Metric tone="bg-emerald-600" title="Won" value={String(won.length)} note={formatTHB(sumValue(won))+" · Net RC"} onClick={()=>toPipeline({status:"won",...(isAE?{owner:profile.id}:{})})}/>
+          <Metric tone="bg-red-600" title="Lost" value={String(lost.length)} note="รายการ" onClick={()=>toPipeline({status:"lost",...(isAE?{owner:profile.id}:{})})}/>
         </div><p className="mt-2 text-xs text-muted-foreground">ตามตัวกรองเดือนที่สร้างและเดือนที่คาดว่าจะปิด</p>
         {(!isAE||!region)&&salesTargets.items.some(t=>t.target_type==="pipeline_net_rc"&&t.target_month===wonMonth&&t.target_scope===targetScope&&t.scope_id===targetId&&Number(t.target_value)>0)&&<div className="rounded-lg border p-3"><p className="text-sm">Won จริงเดือน {wonMonth} · {formatTHB(actualWon)}</p><TargetProgress items={salesTargets.items} month={wonMonth} type="pipeline_net_rc" scope={targetScope} id={targetId} actual={actualWon}/></div>}
       </Panel>
@@ -283,9 +284,9 @@ export default function Dashboard() {
   );
 }
 
-function Panel({ title, meta, action, children }) {
+function Panel({ title, meta, action, children, compact = false }) {
   return (
-    <section className="dashboard-panel rounded-xl border border-border bg-card min-w-0">
+    <section className={"dashboard-panel rounded-xl border border-border bg-card min-w-0"+(compact?" dashboard-overview-panel":"")}>
       <div className="dashboard-panel-header flex flex-wrap justify-between items-center gap-2">
         <h2 className="geo-panel-title">{title}</h2>
         <div className="flex flex-wrap items-center justify-end gap-2">{meta && <span className="text-xs text-muted-foreground shrink-0">{meta}</span>}{action}</div>
@@ -295,9 +296,9 @@ function Panel({ title, meta, action, children }) {
   );
 }
 
-function Metric({ title, value, note, onClick }) {
+function Metric({ title, value, note, onClick, tone }) {
   const children = <>
-    <div className="geo-metric-label" title={title}>{title}</div>
+    <div className="geo-metric-label flex items-center gap-1.5" title={title}>{tone&&<span aria-hidden="true" className={"inline-block h-1.5 w-1.5 rounded-full shrink-0 "+tone}/>}<span>{title}</span></div>
     <div className="geo-metric-value">{value}</div>
     {note&&<div className="geo-metric-note">{note}</div>}
   </>;
@@ -305,6 +306,22 @@ function Metric({ title, value, note, onClick }) {
     ? <button type="button" onClick={onClick}
         className="dashboard-metric rounded-lg border border-border bg-card text-left hover:border-brand/40 hover:bg-secondary/20 min-w-0">{children}</button>
     : <div className="dashboard-metric rounded-lg border border-border bg-card min-w-0">{children}</div>;
+}
+
+function LeadAchievement({ actual, targets }) {
+  if (!targets.length) return actual.toLocaleString();
+  const ordered=[...targets].sort((a,b)=>Number(a.ownership==="personal")-Number(b.ownership==="personal"));
+  return <div className="space-y-1">{ordered.map((t,i)=>{
+    const target=Number(t.target_value),pct=actual/target*100;
+    return <div key={t.target_id}>
+      {ordered.length>1&&<div className="text-[11px] font-normal tracking-normal text-muted-foreground">{t.ownership==="personal"?"เป้าหมายส่วนตัว":"เป้าหมายที่กำหนด"}</div>}
+      <div className="flex flex-wrap items-baseline gap-x-1.5">
+        <span className={i?"text-sm":""}>{actual.toLocaleString()}</span><span className="text-xs font-normal text-muted-foreground">/ {target.toLocaleString()}</span>
+        <span className="ml-auto text-xs font-medium tracking-normal">{pct.toFixed(1)}%</span>
+      </div>
+      <div role="progressbar" aria-label="Lead Achievement" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,Math.max(0,pct))} aria-valuetext={pct.toFixed(1)+"%"} className="h-1 rounded-full bg-secondary"><div className="h-full rounded-full bg-brand" style={{width:Math.min(100,Math.max(0,pct))+"%"}}/></div>
+    </div>;
+  })}</div>;
 }
 
 function BarList({ rows, onSelect }) {
