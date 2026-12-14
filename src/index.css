@@ -265,5 +265,13 @@
 .geo-dashboard .dashboard-target-trigger { min-height: 30px; height: auto; padding: 4px 10px; font-size: 12px; line-height: 1.5; }
 .geo-dashboard .dashboard-performance-table th { padding: 5px 8px; line-height: 1.5; }
 .geo-dashboard .dashboard-performance-table td { padding: 6px 8px; line-height: 1.5; }
-.geo-dashboard .dashboard-performance-table th:first-child, .geo-dashboard .dashboard-performance-table td:first-child { padding-left: 0; }
+.geo-dashboard .dashboard-performance-table .dashboard-region-heading, .geo-dashboard .dashboard-performance-table tbody td:first-child { padding-left: 0; }
 .geo-dashboard .dashboard-performance-table td:last-child { padding-right: 0; }
+
+/* Align grouped table headings with their own columns, including the second header row. */
+.geo-dashboard .dashboard-performance-table .dashboard-group-heading { text-align: center; vertical-align: middle; padding: 5px 8px; font-size: 13px; font-weight: 600; color: hsl(var(--foreground)); }
+.geo-dashboard .dashboard-performance-table .dashboard-count-heading, .geo-dashboard .dashboard-performance-table .dashboard-count-cell { text-align: center; vertical-align: middle; padding-left: 8px; padding-right: 8px; }
+.geo-dashboard .dashboard-performance-table .dashboard-region-heading { vertical-align: middle; }
+.geo-dashboard .dashboard-performance-table .dashboard-lead-col { width: 16%; }
+.geo-dashboard .dashboard-performance-table .dashboard-count-col { width: 9%; }
+.geo-dashboard .dashboard-performance-table .dashboard-net-rc-col { width: 22%; }
