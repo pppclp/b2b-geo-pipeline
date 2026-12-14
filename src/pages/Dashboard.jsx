@@ -424,7 +424,38 @@ function PerformanceRows({regions,members,region,leads,sales,activeStages,leadRe
  const byRegion=!region&&regions.length>1;
  const groups=byRegion?regions:members.filter(m=>m.active&&m.app_role==="ae"&&(region?m.region_ids?.includes(region):regions.some(r=>m.region_ids?.includes(r.id))));
  const rows=groups.map(g=>{const p=sales.filter(o=>byRegion?o.region_id===g.id:o.owner_id===g.id),l=leads.filter(o=>byRegion?o.region_id===g.id:o.owner_user_id===g.id),open=p.filter(o=>o.status==="open");const target=(!byRegion&&region&&g.region_ids?.some(id=>id!==region))?undefined:targets.find(t=>t.target_month===month&&t.target_type==="lead"&&t.ownership==="assigned"&&t.target_scope===(byRegion?"region":"ae")&&t.scope_id===g.id&&Number(t.target_value)>0)?.target_value;return {g,l:l.length,target,open:open.length,won:p.filter(o=>o.status==="won").length,lost:p.filter(o=>o.status==="lost").length,stage:activeStages.map(s=>open.filter(o=>o.stage_id===s.id).length),v:sumValue(open)};}).sort((a,b)=>b.v-a.v);
- return <div className="overflow-x-auto"><table className="dashboard-performance-table w-full min-w-[660px] text-[13px]"><thead className="text-xs text-muted-foreground"><tr className="border-b"><th rowSpan={2} className="text-left font-medium">{byRegion?"Region":"AE Owner"}</th><th className="text-center font-medium border-l" scope="colgroup">Lead</th><th colSpan={activeStages.length+4} className="text-center font-medium border-l" scope="colgroup">Pipeline</th></tr><tr className="border-b"><th className="text-right border-l font-medium">ลูกค้าใหม่</th><th className="text-right border-l font-medium">Open</th>{activeStages.map(s=><th key={s.id} className="text-right font-medium">{s.name}</th>)}<th className="text-right font-medium">Won</th><th className="text-right font-medium">Lost</th><th className="text-right font-medium whitespace-nowrap">Open Net RC</th></tr></thead><tbody>{rows.map(r=><tr key={r.g.id} className="border-b last:border-0"><td className="pr-3"><button type="button" className="text-left hover:underline" onClick={()=>byRegion?onRegion(r.g.id):onOwner(r.g.id)}>{r.g.name}</button></td><td className="text-right tabular-nums border-l">{leadReady?r.l:"—"}{leadReady&&r.target?(" / "+r.target+" · "+(r.l/r.target*100).toFixed(0)+"%"):""}</td><td className="text-right tabular-nums border-l font-medium">{r.open}</td>{r.stage.map((n,i)=><td key={i} className="text-right tabular-nums">{n}</td>)}<td className="text-right">{r.won}</td><td className="text-right">{r.lost}</td><td className="text-right tabular-nums whitespace-nowrap">{formatTHB(r.v)}</td></tr>)}</tbody></table></div>;
+ const countClass=n=>n===0?"text-muted-foreground/70":"";
+ return <div className="overflow-x-auto rounded-lg border border-border">
+  <table className="dashboard-performance-table w-full min-w-[660px] text-[13px]">
+   <thead className="text-xs text-muted-foreground">
+    <tr className="dashboard-performance-group border-b">
+     <th rowSpan={2} scope="col" className="text-left font-semibold whitespace-nowrap">{byRegion?"Region":"AE Owner"}</th>
+     <th className="dashboard-performance-lead text-center font-semibold border-l" scope="colgroup">Lead</th>
+     <th colSpan={activeStages.length+4} className="dashboard-performance-pipeline text-center font-semibold border-l" scope="colgroup">Pipeline</th>
+    </tr>
+    <tr className="dashboard-performance-labels border-b">
+     <th scope="col" className="dashboard-performance-lead text-center border-l font-medium whitespace-nowrap">New Leads</th>
+     <th scope="col" className="text-center border-l font-semibold">Open</th>
+     {activeStages.map(s=><th key={s.id} scope="col" className="text-center font-medium whitespace-nowrap">{s.name}</th>)}
+     <th scope="col" className="text-center font-medium text-emerald-700 dark:text-emerald-400">Won</th>
+     <th scope="col" className="text-center font-medium text-red-700 dark:text-red-400">Lost</th>
+     <th scope="col" className="text-right font-semibold whitespace-nowrap">Open Net RC</th>
+    </tr>
+   </thead>
+   <tbody>{rows.map(r=><tr key={r.g.id} className="border-b last:border-0">
+    <td className="pr-3 whitespace-nowrap"><button type="button" className="text-left font-medium hover:underline" onClick={()=>byRegion?onRegion(r.g.id):onOwner(r.g.id)}>{r.g.name}</button></td>
+    <td className={"text-center tabular-nums border-l "+(leadReady?countClass(r.l):"text-muted-foreground")}>
+     <span className={leadReady&&r.l>0?"font-semibold":""}>{leadReady?r.l:"—"}</span>
+     {leadReady&&r.target&&<span className="block text-[11px] text-muted-foreground whitespace-nowrap">{"/ "+r.target+" · "+(r.l/r.target*100).toFixed(0)+"%"}</span>}
+    </td>
+    <td className={"text-center tabular-nums border-l font-semibold "+countClass(r.open)}>{r.open}</td>
+    {r.stage.map((n,i)=><td key={i} className={"text-center tabular-nums "+countClass(n)}>{n}</td>)}
+    <td className={"text-center tabular-nums "+(r.won>0?"text-emerald-700 dark:text-emerald-400 font-medium":countClass(r.won))}>{r.won}</td>
+    <td className={"text-center tabular-nums "+(r.lost>0?"text-red-700 dark:text-red-400 font-medium":countClass(r.lost))}>{r.lost}</td>
+    <td className={"text-right tabular-nums whitespace-nowrap font-medium "+countClass(r.v)}>{formatTHB(r.v)}</td>
+   </tr>)}</tbody>
+  </table>
+ </div>;
 }
 function ForecastRows({rows,maps,activeStages,onOpen}){
  const [expanded,setExpanded]=useState({}),[show,setShow]=useState(false);
