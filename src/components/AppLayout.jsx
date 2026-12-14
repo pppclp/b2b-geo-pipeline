@@ -138,7 +138,7 @@ export default function AppLayout() {
 
   const NavList = () => {
     const sections = [
-      { title: "WORKSPACE", links: items.filter((it) =>
+      { title: "", links: items.filter((it) =>
         ["/", "/pipeline", "/pipeline?view=assigned-to-me", "/activity-log"].includes(it.to)) },
       { title: "TOOLS", links: items.filter((it) =>
         ["/admin", "/import"].includes(it.to)) },
@@ -147,9 +147,9 @@ export default function AppLayout() {
       <nav aria-label="Primary navigation" className="flex-1 px-3 py-3 space-y-4 overflow-y-auto">
         {sections.map((section) => (
           <div key={section.title} className="space-y-1">
-            <div className="text-[11px] tracking-wider font-semibold text-muted-foreground/80 px-3 pb-1">
+            {section.title && <div className="text-[11px] tracking-wider font-semibold text-muted-foreground/80 px-3 pb-1">
               {section.title}
-            </div>
+            </div>}
             {section.links.map((it) => {
               const Icon = it.icon;
               const active = isItemActive(it);
