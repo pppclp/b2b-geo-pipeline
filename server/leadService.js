@@ -65,8 +65,10 @@ export function createLeadService({store,rows,findUser,scopeFn,now,HttpError,act
    if(!allowed(a))fail(403,"Lead access denied");
    const month=str(q.month),region=str(q.region);
    if(month&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))fail(400,"Invalid month");
+   const visible=table().rows.filter(l=>canSee(a,l)&&(!month||monthOf(l.created_at)===month)&&(!region||l.region_id===region));
+   if(!visible.length)return {items:[]};
    const ps=rows("opportunities"),index=indexLinks(a,ps);
-   return {items:table().rows.filter(l=>canSee(a,l)&&(!month||monthOf(l.created_at)===month)&&(!region||l.region_id===region)).map(l=>project(a,l,ps,index)).sort((a,b)=>str(b.created_at).localeCompare(str(a.created_at)))};
+   return {items:visible.map(l=>project(a,l,ps,index)).sort((a,b)=>str(b.created_at).localeCompare(str(a.created_at)))};
  }
  function create(a,input={}){
    if(!writable(a))fail(403,"Lead write access denied");

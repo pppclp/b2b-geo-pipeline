@@ -16,11 +16,14 @@ const localMonth=v=>{const ms=Date.parse(v);return Number.isFinite(ms)?new Date(
 const selectClass="h-9 rounded-md border border-input bg-background px-2 text-sm";
 export function useLeadEnabled(){const {user}=useAuth();return !!user?.capabilities?.includes("customer_lead_v2");}
 export function useLeads(month,region,revision=0){
- const enabled=useLeadEnabled(),{profile}=useData(),{user}=useAuth();
+ const enabled=useLeadEnabled(),{profile,startupLeads,invalidateStartupLeads}=useData(),{user}=useAuth();
  const key=JSON.stringify([user?.id,profile?.id,profile?.isDemo,month,region,revision]);
  const [state,setState]=useState({key:"",items:[],loading:true,error:""});
- useEffect(()=>{let alive=true;if(!enabled)return;setState({key,items:[],loading:true,error:""});db.leads.list({month,region}).then(r=>{if(!Array.isArray(r?.items))throw new Error("Invalid Lead response");if(alive)setState({key,items:r.items,loading:false,error:""});}).catch(e=>{if(alive)setState({key,items:[],loading:false,error:["REQUIRED_SHEET_MISSING","SCHEMA_MISMATCH"].includes(e?.code)?"Customer_Leads ยังไม่พร้อม กรุณาตรวจสอบชีตและหัวคอลัมน์ในฐานข้อมูล หรือ Run prepareGeoCustomerLeads ใน Apps Script":actionableErrorMessage(e,"load")+(e?.errorId?" · Ref: "+e.errorId:"")});});return()=>{alive=false;};},[key,enabled]);
- return {enabled,...(state.key===key?state:{items:[],loading:true,error:""})};
+ const seed=enabled&&revision===0&&startupLeads?.scope===JSON.stringify([user?.id,profile?.isDemo?profile.id:""])?startupLeads:null;
+ const seedItems=seed?.items.filter(l=>(!month||localMonth(l.created_at)===month)&&(!region||l.region_id===region));
+ useEffect(()=>{let alive=true;if(!enabled||seed)return;setState({key,items:[],loading:true,error:""});db.leads.list({month,region}).then(r=>{if(!Array.isArray(r?.items))throw new Error("Invalid Lead response");if(alive)setState({key,items:r.items,loading:false,error:""});}).catch(e=>{if(alive)setState({key,items:[],loading:false,error:["REQUIRED_SHEET_MISSING","SCHEMA_MISMATCH"].includes(e?.code)?"Customer_Leads ยังไม่พร้อม กรุณาตรวจสอบชีตและหัวคอลัมน์ในฐานข้อมูล หรือ Run prepareGeoCustomerLeads ใน Apps Script":actionableErrorMessage(e,"load")+(e?.errorId?" · Ref: "+e.errorId:"")});});return()=>{alive=false;};},[key,enabled,seed]);
+ useEffect(()=>{if(revision!==0&&startupLeads)invalidateStartupLeads();},[revision,startupLeads]);
+ return {enabled,...(seed?{items:seedItems,loading:false,error:""}:state.key===key?state:{items:[],loading:true,error:""})};
 }
 export default function LeadWorkspace({search="",onSearch,region="",onRegion,month="",onMonth,status="all",onStatus,leadData,filtered,refresh}){
  const {maps,master,profile}=useData(),navigate=useNavigate();
