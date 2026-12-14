@@ -6,3 +6,6 @@
 
 ## Font release blocker
 The repository is public; the original Better Together files have not been published. Provision the approved web-embedding assets as `public/fonts/BetterTogether-Regular.otf`, `public/fonts/BetterTogether-Medium.otf`, and `public/fonts/BetterTogether-Bold.otf` only after confirming permission for public web distribution. CSS and weight mapping are prepared, but this is not an installed/verified font release. Validate actual browser requests, Thai mark clearance, dialogs, table values, and cross-page title alignment before merge. Do not release if fonts are missing.
+
+## Production release decision
+Keep existing production font stack for this release; Better Together is deferred until licensed web font assets are provisioned. Shared spacing, alignment and Thai-safe line heights remain. Includes PR #185 startup optimizations; deploy matching backend. Browser and role UAT still required.

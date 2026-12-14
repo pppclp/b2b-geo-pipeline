@@ -46,4 +46,4 @@ test("Visual hierarchy remains intentional without changing access or calculatio
   assert.match(pipeline, /aria-label="Pipeline records table"/);
 });
 
-test("Thai and Latin share the approved family and use safe line height",()=>{const css=read("src/index.css");assert.match(css,/--font-body: "Better Together"/);assert.match(css,/line-height: 1\.5/);assert.match(css,/align-items:flex-start/);assert.match(css,/font-synthesis: none/);});
+test("Existing production fonts and safe line height while licensed assets are pending",()=>{const css=read("src/index.css");assert.match(css,/--font-body: "Inter", "LINE Seed Sans TH"/);assert.match(css,/line-height: 1\.5/);assert.match(css,/align-items:flex-start/);assert.match(css,/font-synthesis: none/);});

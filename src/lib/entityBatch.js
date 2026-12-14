@@ -37,13 +37,14 @@ export function unpackEntityBatch(entities, replies) {
  * This avoids a second Apps Script lock acquisition for Tasks while retaining
  * the existing per-entity permission checks and the fail-closed loading UI.
  */
-export async function fetchStartupData(entities, fetchBatch) {
+export async function fetchStartupData(entities, fetchBatch, {includeLeads=false}={}) {
   const requests = entities.map((entity) => ({
     path: `entities/${entity}`, query: { sort: "-created_date" },
   }));
   requests.push({ path: "tasks" });
   requests.push({ path: "config/sales-channels" });
   requests.push({ path: "config/field-options/ccp_check_result" });
+  if(includeLeads) requests.push({path:"leads"});
   const replies = await fetchBatch(requests);
   if (!Array.isArray(replies) || replies.length !== requests.length) {
     throw new Error("Data synchronization failed: incomplete backend batch response");
@@ -71,6 +72,8 @@ export async function fetchStartupData(entities, fetchBatch) {
     const status = ccpReply?.status ?? "invalid";
     throw new Error(`Cannot load CCP+ Config (${status}). Deploy compatible Apps Script and verify Field_Options.`);
   }
-  return { records, taskEntries: taskReply.body.items,
+  const leadReply=includeLeads?replies[entities.length+3]:null;
+  const leadSeed=leadReply?.status===200&&Array.isArray(leadReply.body?.items)?leadReply.body.items:null;
+  return { records, leadSeed, taskEntries: taskReply.body.items,
     salesChannelOptions: channelReply.body.options, ccpCheckOptions: ccpReply.body.options };
 }

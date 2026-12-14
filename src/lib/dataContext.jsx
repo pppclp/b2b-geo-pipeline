@@ -26,7 +26,6 @@ const MASTER_ENTITIES = [
   "WorkingWithOption",
   "TeamMember",
   "AppConfig",
-  "MonthlySnapshot",
 ];
 
 export function DataProvider({ children }) {
@@ -40,6 +39,7 @@ export function DataProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastLoadedAt, setLastLoadedAt] = useState(null);
+  const [startupLeads,setStartupLeads]=useState(null);
   const dataRequestSequence = useRef(0);
   const [demoMemberId, setDemoMemberId] = useState(() => {
     try { return localStorage.getItem("geo_demo_as") || ""; } catch { return ""; }
@@ -49,13 +49,16 @@ export function DataProvider({ children }) {
     const requestId = ++dataRequestSequence.current;
     setLoading(true);
     setError(null);
+    setStartupLeads(null);
     try {
-      const { records: results, taskEntries, salesChannelOptions: channels, ccpCheckOptions: ccpOptions } = await fetchStartupData(
-        [...MASTER_ENTITIES, "Opportunity"], db.batch
+      const scope=JSON.stringify([user?.id,localStorage.getItem("geo_demo_as")||""]);
+      const { records: results, leadSeed, taskEntries, salesChannelOptions: channels, ccpCheckOptions: ccpOptions } = await fetchStartupData(
+        [...MASTER_ENTITIES, "Opportunity"], db.batch, {includeLeads:!!user?.capabilities?.includes("customer_lead_v2")}
       );
       if (requestId !== dataRequestSequence.current) return;
       const masterObj = {};
       MASTER_ENTITIES.forEach((e, i) => (masterObj[e] = results[i]));
+      setStartupLeads(leadSeed===null?null:{scope,items:leadSeed,at:Date.now()});
       setMaster(masterObj);
       // The UI must not resurrect deleted demo Pipelines if the deployed Apps
       // Script is older than the Soft Delete endpoint. Backend remains the
@@ -73,7 +76,7 @@ export function DataProvider({ children }) {
     } finally {
       if (requestId === dataRequestSequence.current) setLoading(false);
     }
-  }, []);
+  }, [user?.id,user?.capabilities?.includes("customer_lead_v2")]);
 
   useEffect(() => {
     if (isAuthenticated) loadAll();
@@ -531,6 +534,8 @@ export function DataProvider({ children }) {
     loading,
     error,
     lastLoadedAt,
+    startupLeads,
+    invalidateStartupLeads:()=>setStartupLeads(null),
     master,
     maps,
     config,

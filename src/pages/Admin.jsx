@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useData } from "@/lib/dataContext";
 import { ROLE_LABELS, formatTHB, formatMonth, formatDateTime, currentMonthKey } from "@/lib/pipeline";
 import { Button } from "@/components/ui/button";
@@ -371,12 +371,30 @@ function ConfigManager() {
   );
 }
 
+// The reporting archive is not needed to display current opportunities.
+function useSnapshotArchive(){
+ const [state,setState]=useState({rows:null,error:""}),[revision,setRevision]=useState(0);
+ const {profile,lastLoadedAt}=useData();
+ useEffect(()=>{
+   let active=true;setState({rows:null,error:""});
+   db.entities.MonthlySnapshot.list().then(rows=>{
+     if(!Array.isArray(rows))throw new Error("Invalid snapshot response");
+     if(active)setState({rows,error:""});
+   }).catch(e=>{if(active)setState({rows:null,error:e.message||"Unable to load snapshots"});});
+   return()=>{active=false;};
+ },[profile?.id,profile?.isDemo,lastLoadedAt,revision]);
+ return {...state,retry:()=>setRevision(v=>v+1)};
+}
+function SnapshotArchiveStatus({archive}){
+ return archive.error?<div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">{archive.error}<Button type="button" size="sm" variant="outline" onClick={archive.retry}>Retry</Button></div>:<p role="status" className="text-sm text-muted-foreground">Loading snapshots…</p>;
+}
 function SnapshotManager() {
-  const { master, maps, captureSnapshot } = useData();
+  const { captureSnapshot } = useData();
+  const archive=useSnapshotArchive();
   const [month, setMonth] = useState(currentMonthKey());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  const snapshots = (master?.MonthlySnapshot || []).slice();
+  const snapshots = archive.rows || [];
   const byMonth = {};
   snapshots.forEach((s) => { (byMonth[s.snapshot_period] = byMonth[s.snapshot_period] || []).push(s); });
   const months = Object.keys(byMonth).sort().reverse();
@@ -385,6 +403,7 @@ function SnapshotManager() {
     setBusy(true); setMsg(null);
     try {
       const res = await captureSnapshot(month);
+      archive.retry();
       setMsg(`Captured ${res.captured} opportunity snapshots for ${formatMonth(month)}.${res.warning ? " " + res.warning : ""}`);
     } catch (e) { setMsg("Capture failed: " + (e.message || e)); }
     finally { setBusy(false); }
@@ -404,7 +423,7 @@ function SnapshotManager() {
         </div>
         <div className="border-t pt-3">
           <h3 className="text-sm font-medium mb-2">Existing Snapshots</h3>
-          {months.length === 0 ? (
+          {archive.rows===null?<SnapshotArchiveStatus archive={archive}/>:months.length === 0 ? (
             <p className="text-sm text-muted-foreground">No snapshots captured yet.</p>
           ) : (
             <div className="space-y-2">
@@ -427,7 +446,8 @@ function SnapshotManager() {
 }
 
 function ExportsManager() {
-  const { scopedOpportunities, maps, master } = useData();
+  const { scopedOpportunities, maps } = useData();
+  const archive=useSnapshotArchive();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
 
@@ -481,7 +501,7 @@ function ExportsManager() {
     }
   };
 
-  const snapshotCount = (master?.MonthlySnapshot || []).length;
+  const snapshotCount = archive.rows?.length;
 
   return (
     <Card>
@@ -502,7 +522,7 @@ function ExportsManager() {
         </div>
         {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
         <div className="border-t pt-3 text-xs text-muted-foreground">
-          {snapshotCount > 0 ? `${snapshotCount} snapshot rows stored (see Snapshots tab).` : "No snapshots stored yet."}
+          {archive.rows===null?<SnapshotArchiveStatus archive={archive}/>:snapshotCount > 0 ? `${snapshotCount} snapshot rows stored (see Snapshots tab).` : "No snapshots stored yet."}
           <span className="block mt-1">Change Log remains CSV; Pipeline export is .xlsx.</span>
         </div>
       </div>
