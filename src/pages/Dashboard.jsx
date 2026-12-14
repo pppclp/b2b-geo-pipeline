@@ -172,20 +172,20 @@ export default function Dashboard() {
 
   if (isAdmin) {
     return (
-      <div className="geo-page space-y-4">
-        <PageHeader title="Dashboard" description="Data & Access" />
+      <div className="geo-page geo-dashboard space-y-3">
+        <PageHeader title="Dashboard" description="ภาพรวมระบบและข้อมูล" />
         {showRegions && <RegionQuickFilter regions={regions} value={region} onChange={setRegionFilter} />}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Panel title="User & Organization"><p className="text-xs text-muted-foreground mb-3">Manage users and authorized Region mappings.</p>
-            <Button type="button" variant="outline" onClick={() => navigate("/admin")}><Settings2 className="h-4 w-4 mr-2" />Open Admin</Button></Panel>
+          <Panel title="ผู้ใช้งานและสิทธิ์"><p className="text-xs text-muted-foreground mb-3">จัดการผู้ใช้งานและสิทธิ์รายภาค</p>
+            <Button type="button" variant="outline" onClick={() => navigate("/admin")}><Settings2 className="h-4 w-4 mr-2" />เปิด Admin</Button></Panel>
           <Panel title="นำเข้า Pipeline"><p className="text-xs text-muted-foreground mb-3">ตรวจสอบและนำเข้าข้อมูล Pipeline</p>
-            <Button type="button" variant="outline" onClick={() => navigate("/import")}><Upload className="h-4 w-4 mr-2" />Open Import</Button></Panel>
+            <Button type="button" variant="outline" onClick={() => navigate("/import")}><Upload className="h-4 w-4 mr-2" />เปิด Import</Button></Panel>
         </div>
         <Panel title="ภาพรวม Pipeline">
           <p className="text-sm text-muted-foreground">ดู Pipeline ได้ {cohort.length} รายการใน {regionContext.label} โดยด้านล่างแสดง Net RC ของ Pipeline ที่ยังเปิดอยู่แยกตามภาค</p>
           <Button type="button" variant="outline" className="mt-3" onClick={() => navigate("/pipeline")}>ดู Pipeline</Button>
         </Panel>
-        <Panel title="มูลค่า Pipeline ที่ยังเปิดอยู่แยกตามภาค" meta="Open · Net RC">
+        <Panel title="มูลค่า Pipeline ตามภาค" meta="Open · Net RC">
           <BreakdownTable rows={regionRows} label="Region"
             onSelect={(id) => toPipeline({ status: "open", region: id })} />
         </Panel>
@@ -194,7 +194,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="geo-page space-y-4">
+    <div className="geo-page geo-dashboard space-y-3">
       <PageHeader
         title="Dashboard"
         description={isAE ? "ภาพรวมของฉัน" : isSM ? "ภาพรวมภาค" : "ภาพรวมทุกภาค"}
@@ -214,32 +214,35 @@ export default function Dashboard() {
       />
       {showRegions && <RegionQuickFilter regions={regions} value={region} onChange={setRegionFilter} />}
       <Panel title="ผลการหาลูกค้าใหม่" meta={leadMonth} action={<TargetEditor initialMonth={leadMonth} initialScope={targetScope} initialId={targetId} onSaved={refreshTargets}/>}>
-        {!leadData.enabled?<p className="text-sm text-muted-foreground">Lead ยังไม่พร้อมใช้งาน</p>:leadData.loading?<p role="status" className="text-sm text-muted-foreground">กำลังโหลด Lead…</p>:leadData.error?<p role="alert" className="text-sm text-destructive">{leadData.error}</p>:<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {!leadData.enabled?<p className="text-sm text-muted-foreground">Lead ยังไม่พร้อมใช้งาน</p>:leadData.loading?<p role="status" className="text-sm text-muted-foreground">กำลังโหลด Lead…</p>:leadData.error?<p role="alert" className="text-sm text-destructive">{leadData.error}</p>:<div className="dashboard-lead-metrics grid grid-cols-1 sm:grid-cols-3 gap-2">
           <Metric title="ลูกค้าใหม่" value={lm.count.toLocaleString()} note="" onClick={()=>leadLink()}/>
-          <Metric title="สร้าง Pipeline แล้ว" value={lm.converted.toLocaleString()} note="ลูกค้าไม่ซ้ำ"/>
-          <Metric title="อัตรา Conversion" value={lm.count?(lm.converted/lm.count*100).toFixed(1)+"%":"—"} note=""/>
+          <Metric title="สร้าง Pipeline แล้ว" value={lm.converted.toLocaleString()} note=""/>
+          <Metric title="อัตราสร้าง Pipeline" value={lm.count?(lm.converted/lm.count*100).toFixed(1)+"%":"—"} note=""/>
         </div>}
         {leadReady&&(!isAE||!region)&&<TargetProgress items={targetData.items} month={leadMonth} type="lead" scope={targetScope} id={targetId} actual={lm.count}/>}
-        {targetData.error&&<p role="alert" className="text-xs text-muted-foreground">โหลดเป้าหมายไม่ได้ · <button type="button" className="underline" onClick={targetData.reload}>Retry</button></p>}
+        {targetData.error&&<p role="alert" className="text-xs text-muted-foreground">โหลดเป้าหมายไม่ได้ · <button type="button" className="underline" onClick={targetData.reload}>ลองใหม่</button></p>}
       </Panel>
-      <section className="space-y-2"><h2 className="geo-panel-title">ภาพรวม Pipeline</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <Panel title="ภาพรวม Pipeline" action={<TargetEditor initialMonth={wonMonth} initialScope={targetScope} initialId={targetId} type="pipeline_net_rc" onSaved={refreshTargets}/>} >
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <Metric title="Open" value={String(open.length)} note={formatTHB(sumValue(open))+" · Net RC"} onClick={()=>toPipeline({status:"open",...(isAE?{owner:profile.id}:{})})}/>
           <Metric title="Won" value={String(won.length)} note={formatTHB(sumValue(won))+" · Net RC"} onClick={()=>toPipeline({status:"won",...(isAE?{owner:profile.id}:{})})}/>
-          <Metric title="Lost" value={String(lost.length)} note="Pipelines" onClick={()=>toPipeline({status:"lost",...(isAE?{owner:profile.id}:{})})}/>
-        </div><p className="text-xs text-muted-foreground">ตามเดือนที่สร้าง / เดือนที่คาดว่าจะปิดที่เลือก</p>
-        <div className="flex justify-end"><TargetEditor initialMonth={wonMonth} initialScope={targetScope} initialId={targetId} type="pipeline_net_rc" onSaved={refreshTargets}/></div>
+          <Metric title="Lost" value={String(lost.length)} note="รายการ" onClick={()=>toPipeline({status:"lost",...(isAE?{owner:profile.id}:{})})}/>
+        </div><p className="mt-2 text-xs text-muted-foreground">ตามตัวกรองเดือนที่สร้างและเดือนที่คาดว่าจะปิด</p>
         {(!isAE||!region)&&salesTargets.items.some(t=>t.target_type==="pipeline_net_rc"&&t.target_month===wonMonth&&t.target_scope===targetScope&&t.scope_id===targetId&&Number(t.target_value)>0)&&<div className="rounded-lg border p-3"><p className="text-sm">Won จริงเดือน {wonMonth} · {formatTHB(actualWon)}</p><TargetProgress items={salesTargets.items} month={wonMonth} type="pipeline_net_rc" scope={targetScope} id={targetId} actual={actualWon}/></div>}
-      </section>
+      </Panel>
       <Panel title="มูลค่า Pipeline ตาม Stage" meta="Open · Net RC"><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{stageRows.map((s,i)=><button key={s.id} type="button" className="text-left min-w-0 space-y-1" onClick={()=>toPipeline({status:"open",stage:s.id,...(isAE?{owner:profile.id}:{})})}><div className="flex justify-between gap-2 text-sm"><span>{s.name}</span><span className="tabular-nums">{s.count}</span></div><div className="font-medium tabular-nums">{formatTHB(s.value)}</div><div className="h-1.5 rounded-full bg-secondary"><div className={i===0?"h-full rounded-full bg-emerald-600/75":"h-full rounded-full bg-blue-500/75"} style={{width:(sumValue(open)>0?s.value/sumValue(open)*100:0)+"%"}}/></div></button>)}</div>
       {legacyStageOpen.length>0&&<Button variant="outline" size="sm" className="mt-2" onClick={()=>navigate("/review-queue?tab=stage")}>{legacyStageOpen.length} Pipeline รอตรวจสอบ Stage</Button>}</Panel>
-      <Panel title="งานที่ต้องติดตาม"><div className="grid grid-cols-2 lg:grid-cols-4 gap-2">{[{label:"With Me",v:assigned.length,action:()=>toPipeline({status:"open",...withMeQuery})},{label:"Overdue",v:isManagement?overdue.length:assignedOverdue.length,action:()=>toPipeline({status:"open",stuck:"1",...(!isManagement?{handler:profile.id}:{})})},{label:dueLabel,v:open.filter(o=>o.expected_close_month===(closeMonth||currentMonthKey())).length,action:()=>toPipeline({status:"open",...(!closeMonth?{due_this_month:"1"}:{}),...(isAE?{owner:profile.id}:{})})},{label:"Lead Follow-up",v:leadReady?lm.followUp:"—",action:()=>leadLink("follow_up")}].map(q=><button key={q.label} type="button" onClick={q.action} className="text-left rounded-md px-2 py-1 hover:bg-secondary"><div className="text-xs text-muted-foreground">{q.label}</div><div className={"text-xl font-bold tabular-nums "+(q.label==="Overdue"?"text-brand":"")}>{q.v}</div></button>)}</div></Panel>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
         <SalesChannelChart opportunities={actualWonScope} anchor={closeMonth||currentMonthKey()} channels={salesChannelOptions||[]}/>
         <Panel title="มูลค่า Pipeline ตามผลิตภัณฑ์" meta="Open · Net RC"><BarList rows={[...categoryRows].sort((a,b)=>b.value-a.value)} onSelect={id=>toPipeline({status:"open",product_category:id,...(isAE?{owner:profile.id}:{})})}/></Panel>
       </div>
+      {(isSM||isManagement)&&<Panel title={!region&&regions.length>1?"ผลการดำเนินงานรายภาค":"ผลการดำเนินงานราย AE"}>
+        <PerformanceRows regions={regions} members={Object.values(maps.member||{})} region={region} leads={leads} sales={sales} activeStages={activeStages} leadReady={leadReady} targets={targetData.items} month={leadMonth} onRegion={setRegionFilter} onOwner={id=>toPipeline({owner:id,status:"open"})}/>
+      </Panel>}
+      {(isSM||isManagement)&&<Panel title="ประมาณการยอดขาย" meta="Expected Close · Net RC"><ForecastRows rows={sales.filter(o=>["open","won"].includes(o.status))} maps={maps} activeStages={activeStages} onOpen={id=>navigate("/opportunity/"+encodeURIComponent(id))}/></Panel>}
+      <Panel title="งานที่ต้องติดตาม"><div className="grid grid-cols-2 lg:grid-cols-4 gap-2">{[{label:"With Me",v:assigned.length,action:()=>toPipeline({status:"open",...withMeQuery})},{label:"Overdue",v:isManagement?overdue.length:assignedOverdue.length,action:()=>toPipeline({status:"open",stuck:"1",...(!isManagement?{handler:profile.id}:{})})},{label:dueLabel,v:open.filter(o=>o.expected_close_month===(closeMonth||currentMonthKey())).length,action:()=>toPipeline({status:"open",...(!closeMonth?{due_this_month:"1"}:{}),...(isAE?{owner:profile.id}:{})})},{label:"Lead Follow-up",v:leadReady?lm.followUp:"—",action:()=>leadLink("follow_up")}].map(q=><button key={q.label} type="button" onClick={q.action} className="text-left rounded-md px-2 py-1 hover:bg-secondary"><div className="text-xs text-muted-foreground">{q.label}</div><div className={"text-xl font-bold tabular-nums "+(q.label==="Overdue"?"text-brand":"")}>{q.v}</div></button>)}</div></Panel>
       <div className="grid grid-cols-1 gap-3">
-        <Panel title={isManagement ? "Pipeline ที่ต้องดำเนินการ" : "Pipeline ที่ฉันรับผิดชอบ"} meta={queue.length + " Pipelines"}>
+        <Panel title="Pipeline ที่ต้องดำเนินการ" meta={queue.length + " Pipelines"}>
           <div className="flex flex-wrap gap-1.5 mb-3" aria-label="Work queue filters">
             {tabs.map(([id, label]) =>
               <button key={id} type="button" onClick={() => setQueueTab(id)}
@@ -254,7 +257,7 @@ export default function Dashboard() {
           </div>
           {isManagement && selectedTab === "with" && (
             <p className="mb-2 text-[11px] text-muted-foreground">
-              Assigned to you or involving the Management team.
+              รายการที่ส่งให้คุณหรือทีม Management
             </p>
           )}
           <OpportunityTable rows={queueItems} maps={maps} activeStages={activeStages} emptyMessage={queueEmptyMessage}
@@ -273,10 +276,6 @@ export default function Dashboard() {
           </div>
         </Panel>
       </div>
-      {(isSM||isManagement)&&<Panel title={!region&&regions.length>1?"ผลการดำเนินงานรายภาค":"ผลการดำเนินงานราย AE"}>
-        <PerformanceRows regions={regions} members={Object.values(maps.member||{})} region={region} leads={leads} sales={sales} activeStages={activeStages} leadReady={leadReady} targets={targetData.items} month={leadMonth} onRegion={setRegionFilter} onOwner={id=>toPipeline({owner:id,status:"open"})}/>
-      </Panel>}
-      {(isSM||isManagement)&&<Panel title="ประมาณการยอดขาย" meta="Expected Close · Net RC"><ForecastRows rows={sales.filter(o=>["open","won"].includes(o.status))} maps={maps} activeStages={activeStages} onOpen={id=>navigate("/opportunity/"+encodeURIComponent(id))}/></Panel>}
       <p className="text-[11px] text-muted-foreground">
         Lead ใช้เดือนที่สร้าง · Pipeline ใช้เดือนที่สร้างและเดือนที่คาดว่าจะปิด · กราฟช่องทางใช้วันที่ Won จริง
       </p>
@@ -286,8 +285,8 @@ export default function Dashboard() {
 
 function Panel({ title, meta, action, children }) {
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-soft min-w-0">
-      <div className="flex justify-between items-center gap-3 mb-4">
+    <section className="dashboard-panel rounded-xl border border-border bg-card min-w-0">
+      <div className="dashboard-panel-header flex flex-wrap justify-between items-center gap-2">
         <h2 className="geo-panel-title">{title}</h2>
         <div className="flex flex-wrap items-center justify-end gap-2">{meta && <span className="text-xs text-muted-foreground shrink-0">{meta}</span>}{action}</div>
       </div>
@@ -300,12 +299,12 @@ function Metric({ title, value, note, onClick }) {
   const children = <>
     <div className="geo-metric-label" title={title}>{title}</div>
     <div className="geo-metric-value">{value}</div>
-    <div className="geo-metric-note">{note}</div>
+    {note&&<div className="geo-metric-note">{note}</div>}
   </>;
   return onClick
     ? <button type="button" onClick={onClick}
-        className="rounded-lg border border-border bg-card p-3 text-left hover:border-brand/40 hover:bg-secondary/20 min-w-0">{children}</button>
-    : <div className="rounded-lg border border-border bg-card p-3 min-w-0">{children}</div>;
+        className="dashboard-metric rounded-lg border border-border bg-card text-left hover:border-brand/40 hover:bg-secondary/20 min-w-0">{children}</button>
+    : <div className="dashboard-metric rounded-lg border border-border bg-card min-w-0">{children}</div>;
 }
 
 function BarList({ rows, onSelect }) {
@@ -408,7 +407,7 @@ function PerformanceRows({regions,members,region,leads,sales,activeStages,leadRe
  const byRegion=!region&&regions.length>1;
  const groups=byRegion?regions:members.filter(m=>m.active&&m.app_role==="ae"&&(region?m.region_ids?.includes(region):regions.some(r=>m.region_ids?.includes(r.id))));
  const rows=groups.map(g=>{const p=sales.filter(o=>byRegion?o.region_id===g.id:o.owner_id===g.id),l=leads.filter(o=>byRegion?o.region_id===g.id:o.owner_user_id===g.id),open=p.filter(o=>o.status==="open");const target=(!byRegion&&region&&g.region_ids?.some(id=>id!==region))?undefined:targets.find(t=>t.target_month===month&&t.target_type==="lead"&&t.ownership==="assigned"&&t.target_scope===(byRegion?"region":"ae")&&t.scope_id===g.id&&Number(t.target_value)>0)?.target_value;return {g,l:l.length,target,open:open.length,won:p.filter(o=>o.status==="won").length,lost:p.filter(o=>o.status==="lost").length,stage:activeStages.map(s=>open.filter(o=>o.stage_id===s.id).length),v:sumValue(open)};}).sort((a,b)=>b.v-a.v);
- return <div className="overflow-x-auto"><table className="w-full min-w-[660px] text-sm"><thead><tr className="text-xs text-muted-foreground border-b"><th className="text-left py-2">{byRegion?"Region":"AE Owner"}</th><th className="text-right">Lead</th>{activeStages.map(s=><th key={s.id} className="text-right">{s.name}</th>)}<th className="text-right">Open</th><th className="text-right">Won</th><th className="text-right">Lost</th><th className="text-right">Net RC</th></tr></thead><tbody>{rows.map(r=><tr key={r.g.id} className="border-b last:border-0"><td className="py-2 pr-3"><button type="button" className="text-left hover:underline" onClick={()=>byRegion?onRegion(r.g.id):onOwner(r.g.id)}>{r.g.name}</button></td><td className="text-right tabular-nums">{leadReady?r.l:"—"}{leadReady&&r.target?(" / "+r.target+" · "+(r.l/r.target*100).toFixed(0)+"%"):""}</td>{r.stage.map((n,i)=><td key={i} className="text-right tabular-nums">{n}</td>)}<td className="text-right">{r.open}</td><td className="text-right">{r.won}</td><td className="text-right">{r.lost}</td><td className="text-right tabular-nums whitespace-nowrap">{formatTHB(r.v)}</td></tr>)}</tbody></table></div>;
+ return <div className="overflow-x-auto"><table className="dashboard-performance-table w-full min-w-[660px] text-[13px]"><thead className="text-xs text-muted-foreground"><tr className="border-b"><th rowSpan={2} className="text-left font-medium">{byRegion?"Region":"AE Owner"}</th><th className="text-center font-medium border-l" scope="colgroup">Lead</th><th colSpan={activeStages.length+4} className="text-center font-medium border-l" scope="colgroup">Pipeline</th></tr><tr className="border-b"><th className="text-right border-l font-medium">ลูกค้าใหม่</th><th className="text-right border-l font-medium">Open</th>{activeStages.map(s=><th key={s.id} className="text-right font-medium">{s.name}</th>)}<th className="text-right font-medium">Won</th><th className="text-right font-medium">Lost</th><th className="text-right font-medium whitespace-nowrap">Open Net RC</th></tr></thead><tbody>{rows.map(r=><tr key={r.g.id} className="border-b last:border-0"><td className="pr-3"><button type="button" className="text-left hover:underline" onClick={()=>byRegion?onRegion(r.g.id):onOwner(r.g.id)}>{r.g.name}</button></td><td className="text-right tabular-nums border-l">{leadReady?r.l:"—"}{leadReady&&r.target?(" / "+r.target+" · "+(r.l/r.target*100).toFixed(0)+"%"):""}</td><td className="text-right tabular-nums border-l font-medium">{r.open}</td>{r.stage.map((n,i)=><td key={i} className="text-right tabular-nums">{n}</td>)}<td className="text-right">{r.won}</td><td className="text-right">{r.lost}</td><td className="text-right tabular-nums whitespace-nowrap">{formatTHB(r.v)}</td></tr>)}</tbody></table></div>;
 }
 function ForecastRows({rows,maps,activeStages,onOpen}){
  const [expanded,setExpanded]=useState({}),[show,setShow]=useState(false);

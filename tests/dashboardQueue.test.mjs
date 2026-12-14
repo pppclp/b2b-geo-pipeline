@@ -135,3 +135,5 @@ test("Create Pipeline permits a blank Business ID, but validates an entered ID",
 });
 
 test("Dashboard separates lead and pipeline KPIs, keeps stage and breakdown",()=>{const d=source("src/pages/Dashboard.jsx");for(const label of ["ผลการหาลูกค้าใหม่","ภาพรวม Pipeline","มูลค่า Pipeline ตาม Stage","งานที่ต้องติดตาม","มูลค่า Pipeline ตามผลิตภัณฑ์","ForecastRows"])assert.ok(d.includes(label));assert.match(d,/slice\(0, 5\)/);});
+
+test("Dashboard shows all performance sections before work queue and separates table groups",()=>{const d=source("src/pages/Dashboard.jsx");const work=d.indexOf('<Panel title="งานที่ต้องติดตาม">');assert.ok(work>0);for(const label of ['<Panel title="ผลการหาลูกค้าใหม่"','<Panel title="ภาพรวม Pipeline"','<Panel title="มูลค่า Pipeline ตาม Stage"','<SalesChannelChart opportunities=','<PerformanceRows regions=','<Panel title="ประมาณการยอดขาย"'])assert.ok(d.indexOf(label)>=0&&d.indexOf(label)<work,label);assert.ok(d.indexOf('<Panel title="Pipeline ที่ต้องดำเนินการ"')>work);assert.ok(d.includes('scope="colgroup">Lead</th>'));assert.ok(d.includes('scope="colgroup">Pipeline</th>'));assert.ok(d.includes('Open Net RC'));});
