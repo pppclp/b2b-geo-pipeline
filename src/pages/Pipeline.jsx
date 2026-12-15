@@ -293,7 +293,7 @@ export default function Pipeline() {
   const header=<PageHeader title="Lead &amp; Pipeline" className="mb-4 [&_.geo-page-actions]:self-start" 
     description={leadView?(leadCount===null?"Lead count unavailable":leadCount+" Leads"):`${sorted.length} ${filters.status === "open" ? "Open " : filters.status === "won" ? "Won " : filters.status === "lost" ? "Lost " : ""}Pipelines`}
     actions={<div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-      <Button variant="outline" className="h-10 shrink-0 rounded-xl px-4 text-sm leading-5 shadow-none" onClick={()=>navigate("/pipeline-trash")} title="ถังขยะ Pipeline (Lead ยังไม่รองรับการลบ)"> <Trash2 className="h-4 w-4"/> ถังขยะ </Button>
+      <Button variant="outline" className="h-10 shrink-0 rounded-xl px-4 text-sm leading-5 shadow-none" onClick={()=>navigate("/pipeline-trash")} title="ถังขยะ Lead & Pipeline"> <Trash2 className="h-4 w-4"/> ถังขยะ </Button>
       <Button variant="outline" className="h-10 shrink-0 rounded-xl px-4 text-sm leading-5 shadow-none" disabled={exporting||(leadView&&leadCount===null)} onClick={exportExcel} title="Export เฉพาะรายการตาม View และ Filter ที่คุณมีสิทธิ์เห็น"><Download className="h-4 w-4"/> {exporting?"Generating Excel…":"Export Excel"}</Button>
       {createButton}
     </div>}/>;

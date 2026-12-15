@@ -56,6 +56,6 @@ test("read-only integrity audit catches missing revisions, bad refs and orphan e
 test("integrity diagnostics never enter the public unauthenticated request router",()=>{
  const route=source.slice(source.indexOf("function handle_(req)"),source.indexOf("function uatLogin_("));
  assert.doesNotMatch(route,/debugGeoPipelineDataIntegrity/);
- assert.match(source,/var GEO_RELEASE_TAG_ = "geo-dashboard-targets-20261214-v1"/);
+ assert.match(source,/var GEO_RELEASE_TAG_ = "geo-lead-trash-20261215-v1"/);
  assert.match(source,/health: true/);
 });

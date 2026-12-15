@@ -13,7 +13,7 @@
 // "not executed" and retry.
 // Public non-secret release marker: compare this exact value against the
 // deployed /exec health response before enabling the new frontend.
-var GEO_RELEASE_TAG_ = "geo-dashboard-targets-20261214-v1";
+var GEO_RELEASE_TAG_ = "geo-lead-trash-20261215-v1";
 function doGet(e) {
   // Never accept serialized API requests over GET: tokens in query strings leak
   // into browser history and intermediaries. The authenticated client uses POST.
@@ -2156,9 +2156,10 @@ function prepareGeoCustomerLeads() {
     var sheet=book.getSheetByName("Customer_Leads");
     if(!sheet){sheet=book.insertSheet("Customer_Leads");sheet.getRange(1,1,1,headers.length).setNumberFormat("@").setValues([headers]).setFontWeight("bold");sheet.setFrozenRows(1);SpreadsheetApp.flush();}
     var actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
-    if(actual.join("|")===headers.slice(0,-1).join("|")&&headers[headers.length-1]==="offers_json"){
+    if((actual.length===16||actual.length===17)&&actual.join("|")===headers.slice(0,actual.length).join("|")){
       if(sheet.getMaxColumns()<headers.length)sheet.insertColumnsAfter(sheet.getMaxColumns(),headers.length-sheet.getMaxColumns());
-      sheet.getRange(1,headers.length,1,1).setNumberFormat("@").setValue("offers_json").setFontWeight("bold");
+      var missing=headers.slice(actual.length);
+      sheet.getRange(1,actual.length+1,1,missing.length).setNumberFormat("@").setValues([missing]).setFontWeight("bold");
       SpreadsheetApp.flush();actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
     }
     if(actual.join("|")!==headers.join("|"))throw Error("Customer_Leads header mismatch; no overwrite performed");
