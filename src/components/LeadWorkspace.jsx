@@ -26,7 +26,9 @@ export function useLeads(month,region,revision=0){
  return {enabled,...(seed?{items:seedItems,loading:false,error:""}:state.key===key?state:{items:[],loading:true,error:""})};
 }
 export default function LeadWorkspace({search="",onSearch,region="",onRegion,month="",onMonth,status="all",onStatus,leadData,filtered,refresh}){
- const {maps,master,profile}=useData(),navigate=useNavigate();
+ const {maps,master,profile,invalidateStartupLeads}=useData(),navigate=useNavigate();
+ const {user}=useAuth(),trashEnabled=!!user?.capabilities?.includes("customer_lead_trash_v1");
+ const [deleting,setDeleting]=useState(false),[deleteReason,setDeleteReason]=useState("");
  const [detail,setDetail]=useState(null),[draft,setDraft]=useState([]),[remark,setRemark]=useState(""),[busy,setBusy]=useState(false),[saveError,setSaveError]=useState(""),[conversion,setConversion]=useState(null);
  const savedRef=useRef(false);
  const {enabled,items,loading,error}=leadData;
@@ -34,7 +36,7 @@ export default function LeadWorkspace({search="",onSearch,region="",onRegion,mon
  const regions=selectAuthorizedRegions(master?.Region||[],profile);
  const categories=(master?.ProductCategory||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
 
- const openDetail=l=>{setDetail(l);setDraft(l.offers.length?l.offers:[blankOffer()]);setRemark(l.remark||"");setSaveError("");};
+ const openDetail=l=>{setDeleting(false);setDeleteReason("");setDetail(l);setDraft(l.offers.length?l.offers:[blankOffer()]);setRemark(l.remark||"");setSaveError("");};
  const dirty=detail&&(JSON.stringify(payloadOffers(draft))!==JSON.stringify(payloadOffers(detail.offers))||remark!==(detail.remark||""));
  const canEdit=!!detail?.can_create&&writable;
  const change=items=>{setDraft(items);setSaveError("");};
@@ -53,6 +55,7 @@ export default function LeadWorkspace({search="",onSearch,region="",onRegion,mon
    }catch(e){setSaveError(actionableErrorMessage(e));}finally{setBusy(false);}
  };
  const closeConversion=()=>{setConversion(null);if(savedRef.current){savedRef.current=false;setDetail(null);refresh();}};
+ const removeLead=async()=>{if(busy||!detail?.can_delete||!writable||deleteReason.trim().length<3||deleteReason.trim().length>500)return;setBusy(true);setSaveError("");try{await db.leadTrash.delete(detail.lead_id,deleteReason.trim(),detail.updated_at);setDetail(null);setDeleting(false);invalidateStartupLeads();refresh();}catch(e){setSaveError(actionableErrorMessage(e));}finally{setBusy(false);}};
  const closeDetail=()=>{if(!busy&&(!dirty||window.confirm("Discard unsaved Lead changes?")))setDetail(null);};
  if(!enabled)return <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"><strong>Lead ยังไม่พร้อมใช้งาน</strong><p>Apps Script ที่เว็บไซต์เชื่อมต่ออยู่ยังไม่แจ้งว่ารองรับ Lead V2 กรุณาตรวจ Deployment ของ Backend แล้วเข้าเว็บไซต์ใหม่ ข้อมูล Pipeline เดิมยังใช้งานได้</p><Button type="button" size="sm" variant="outline" className="mt-2" onClick={()=>window.location.reload()}>ตรวจสอบอีกครั้ง</Button></div>;
  return <section className="space-y-3">
@@ -65,7 +68,12 @@ export default function LeadWorkspace({search="",onSearch,region="",onRegion,mon
  <LeadProductEditor items={draft} onChange={change} categories={categories} disabled={!canEdit||busy} onConvert={canEdit?startConversion:undefined} onOpenPipeline={id=>navigate("/opportunity/"+encodeURIComponent(id))}/>
  <label className="block text-xs font-medium">Remark</label><textarea className="w-full rounded-md border bg-background p-2 text-sm" rows={2} maxLength={500} disabled={!canEdit||busy} value={remark} onChange={e=>setRemark(e.target.value)}/>
  {saveError&&<p role="alert" className="text-sm text-destructive">{saveError}</p>}
- {canEdit&&dirty&&<Button disabled={busy||!validOffers(draft)} onClick={save}>Save Changes</Button>}
+ <div className="flex flex-wrap justify-between gap-2 border-t pt-3">
+ {trashEnabled&&canEdit&&detail.can_delete&&<Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={()=>{setDeleting(true);setSaveError("");}}>ลบ Lead</Button>}
+ {trashEnabled&&canEdit&&!detail.can_delete&&detail.offers.some(o=>o.linked)&&<p className="text-xs text-muted-foreground">Lead ที่มี Pipeline เชื่อมโยงแล้วไม่สามารถลบได้</p>}
+ {canEdit&&dirty&&!deleting&&<Button disabled={busy||!validOffers(draft)} onClick={save}>Save Changes</Button>}
+ </div>
+ {deleting&&<div className="rounded-lg border border-destructive/40 p-3 space-y-2"><p className="text-sm font-medium">ยืนยันการลบ Lead</p><p className="text-xs text-muted-foreground">ย้ายเข้าถังขยะและไม่นับใน KPI การแก้ไขที่ยังไม่บันทึกจะไม่ถูกบันทึก</p><label htmlFor="lead-delete-reason" className="text-sm">เหตุผลในการลบ *</label><textarea id="lead-delete-reason" rows={3} maxLength={500} className="block w-full rounded-md border p-2 text-sm leading-normal" value={deleteReason} onChange={e=>setDeleteReason(e.target.value)} disabled={busy} placeholder="เช่น สร้าง Lead ซ้ำ"/><div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={()=>setDeleting(false)}>ยกเลิก</Button><Button variant="destructive" disabled={busy||deleteReason.trim().length<3} onClick={removeLead}>{busy?"กำลังลบ…":"ยืนยันการลบ"}</Button></div></div>}
 </div>}</DialogContent></Dialog>
  </section>;
 }

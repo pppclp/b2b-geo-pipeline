@@ -1991,7 +1991,7 @@ export function createCore({ contract, store, now, uuid }) {
 
   // ---- Router ----
   // req: { method, path: "entities/Opportunity/OPP-1", query: {}, body, userId, demoAs }
-  const leads = createLeadService({store,rows,findUser,scopeFn,now,HttpError,activeSalesChannelOptions});
+  const leads = createLeadService({store,rows,findUser,scopeFn,now,HttpError,activeSalesChannelOptions,auditRecycle:(actor,id,restore,reason)=>outputs.logMaster("UPDATED",{file:"B2B_GEO_Pipeline_DB.xlsx",sheet:"Customer_Leads",primary_key:"lead_id"},id,{soft_delete:restore?"Deleted":"Active"},{soft_delete:restore?"Active":"Deleted",action_reason:reason},actor)});
   const targets=createTargetService({store,rows,findUser,now,uuid,HttpError});
   function handle(req) {
     const parts = String(req.path || "").split("/").filter(Boolean).map(decodeURIComponent);
@@ -2052,13 +2052,18 @@ export function createCore({ contract, store, now, uuid }) {
     if (parts[0] === "session" && parts[1] === "me") {
       const r = actor.real;
       return { id: r.id, email: r.email, full_name: r.name, role: r.role,
-        api_contract_version: API_CONTRACT_VERSION, capabilities: [...REQUIRED_CAPABILITIES, UAT_EMAIL_ACTIVATION_CAPABILITY, "customer_lead_v2", "monthly_targets_v1"] };
+        api_contract_version: API_CONTRACT_VERSION, capabilities: [...REQUIRED_CAPABILITIES, UAT_EMAIL_ACTIVATION_CAPABILITY, "customer_lead_v2", "monthly_targets_v1", "customer_lead_trash_v1"] };
     }
 
     if(parts[0]==="targets"&&parts.length===1){
       if(method==="GET")return targets.list(actor,query);
       if(method==="POST")return targets.save(actor,req.body||{});
       throw new HttpError(405,"Unsupported target action");
+    }
+    if(parts[0]==="lead-trash"){
+      if(method==="GET"&&parts.length===1)return leads.listTrash(actor);
+      if(method==="POST"&&parts.length===3&&["delete","restore"].includes(parts[2]))return leads.recycle(actor,parts[1],req.body||{},parts[2]==="restore");
+      throw new HttpError(405,"Unsupported Lead Recycle Bin action");
     }
     if (parts[0] === "leads") {
       if (method === "GET" && parts.length===1) return leads.list(actor,query);
