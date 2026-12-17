@@ -282,3 +282,13 @@
 @media (max-width: 639px) {
   .geo-dashboard .dashboard-overview-metrics .dashboard-metric + .dashboard-metric { border-top: 1px solid hsl(var(--border)); }
 }
+
+/* Regional/AE performance: compact grouped headers and aligned numeric columns. */
+.geo-dashboard .dashboard-performance-table .dashboard-performance-group { background: hsl(var(--secondary) / .8); color: hsl(var(--foreground)); }
+.geo-dashboard .dashboard-performance-table .dashboard-performance-labels { background: hsl(var(--secondary) / .45); }
+.geo-dashboard .dashboard-performance-table th.dashboard-performance-lead { background: hsl(var(--secondary)); }
+.geo-dashboard .dashboard-performance-table tbody tr:nth-child(even) { background: hsl(var(--secondary) / .32); }
+.geo-dashboard .dashboard-performance-table tbody tr:hover { background: hsl(var(--secondary) / .65); }
+.geo-dashboard .dashboard-performance-table th, .geo-dashboard .dashboard-performance-table td { padding: 6px 10px; line-height: 1.5; }
+.geo-dashboard .dashboard-performance-table th:first-child, .geo-dashboard .dashboard-performance-table td:first-child { padding-left: 10px; }
+.geo-dashboard .dashboard-performance-table td:last-child, .geo-dashboard .dashboard-performance-table th:last-child { padding-right: 10px; }
